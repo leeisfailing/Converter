@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 from PyEngine.core.ipc import send_progress, send_finished
-from PyEngine.core.security import validate_file_exists, validate_output_path, validate_string
+from PyEngine.core.security import validate_file_exists, validate_output_path, validate_string, validate_gpu_name
 from PyEngine.core.validation import (
     ValidationError,
     extract_input_output_paths,
@@ -58,6 +58,12 @@ def handle_start_enhance(cmd_args: dict):
     selected_gpu = cmd_args.get("selected_gpu", "")
     if not isinstance(selected_gpu, str):
         selected_gpu = ""
+    # Validate selected_gpu to prevent command injection via GPU name
+    try:
+        validate_gpu_name(selected_gpu)
+    except ValueError as e:
+        send_finished(False, str(e), "")
+        return None
 
     try:
         validated_input = validate_file_exists(input_path, "input")
@@ -78,8 +84,7 @@ def handle_start_enhance(cmd_args: dict):
     worker = EnhancerWorker(
         input_path=validated_input,
         output_path=validated_output,
-        file_type=file_type,
-        model=model,
+        model_name=model,
         tile_size=tile_size,
         use_gpu=use_gpu,
         selected_gpu=selected_gpu,

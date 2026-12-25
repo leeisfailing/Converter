@@ -253,6 +253,11 @@ pub async fn start_enhance(
         return Err("model must be one of: realesrgan-x4plus, realesrgan-x2plus, realesr-general-x4v3".to_string());
     }
 
+    // Validate selected_gpu to prevent command injection via GPU name
+    if let Some(ref gpu) = selected_gpu {
+        validation::validate_gpu_name(gpu)?;
+    }
+
     let gpu_str = selected_gpu.as_deref().unwrap_or("");
     let req = EnhanceRequest {
         id: &id,

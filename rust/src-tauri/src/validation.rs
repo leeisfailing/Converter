@@ -3,6 +3,7 @@ use std::path::{Component, Path};
 
 pub const MAX_PATH_LENGTH: usize = 2048;
 pub const MAX_URL_LENGTH: usize = 2048;
+pub const MAX_GPU_NAME_LENGTH: usize = 64;
 
 /// Hostnames that are never a valid URL target (compared against domain hosts).
 const BLOCKED_HOSTNAMES: [&str; 4] = ["localhost", "0.0.0.0", "::1", "169.254.169.254"];
@@ -230,6 +231,33 @@ pub fn validate_ffmpeg_override(override_str: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Validate a GPU / encoder name identifier.
+///
+/// Empty strings are allowed (they mean "use default").
+/// Non-empty names must be alphanumeric with optional underscores and
+/// hyphens (e.g. `h264_nvenc`, `h265_amf`, `cuda:0` would be rejected —
+/// use `validate_gpu_device` for device identifiers instead).
+pub fn validate_gpu_name(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Ok(());
+    }
+    if name.len() > MAX_GPU_NAME_LENGTH {
+        return Err(format!(
+            "GPU name exceeds maximum length of {}",
+            MAX_GPU_NAME_LENGTH
+        ));
+    }
+    for c in name.chars() {
+        if !c.is_ascii_alphanumeric() && c != '_' && c != '-' {
+            return Err(format!(
+                "Invalid GPU name: contains disallowed character '{}'",
+                c
+            ));
+        }
+    }
+    Ok(())
+}
+
 // ── Tests ─────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
@@ -308,5 +336,25 @@ mod tests {
         assert!(validate_path("bad\0name", "path").is_err());
         assert!(validate_path("   ", "path").unwrap_err().contains("empty"));
         assert!(validate_path(&"a".repeat(MAX_PATH_LENGTH + 1), "path").is_err());
+    }
+
+    #[test]
+    fn validate_gpu_name_accepts_valid_encoders() {
+        assert!(validate_gpu_name("").is_ok());
+        assert!(validate_gpu_name("h264_nvenc").is_ok());
+        assert!(validate_gpu_name("h265_amf").is_ok());
+        assert!(validate_gpu_name("vaapi_h264").is_ok());
+        assert!(validate_gpu_name("libx264").is_ok());
+    }
+
+    #[test]
+    fn validate_gpu_name_rejects_injection_attempts() {
+        assert!(validate_gpu_name("h264; rm -rf /").is_err());
+        assert!(validate_gpu_name("h264|nc").is_err());
+        assert!(validate_gpu_name("h264&whoami").is_err());
+        assert!(validate_gpu_name("h264$(cmd)").is_err());
+        assert!(validate_gpu_name("cuda:0").is_err()); // colon not allowed
+        assert!(validate_gpu_name("h264\0").is_err());
+        assert!(validate_gpu_name(&"a".repeat(MAX_GPU_NAME_LENGTH + 1)).is_err());
     }
 }

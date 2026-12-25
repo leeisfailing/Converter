@@ -12,6 +12,7 @@ MAX_PATH_LENGTH = 2048
 MAX_URL_LENGTH = 2048
 MAX_STRING_LENGTH = 4096
 MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024  # 10GB
+MAX_GPU_NAME_LENGTH = 64
 DANGEROUS_COMMAND_CHARS = re.compile(r'[;&|`$\\]')
 # URL query parameters use ampersands; URLs are passed to APIs, not a shell.
 DANGEROUS_URL_CHARS = re.compile(r'[;|`$\\]')
@@ -111,6 +112,22 @@ def validate_string(value: str, field_name: str, max_length: int = MAX_STRING_LE
     if DANGEROUS_COMMAND_CHARS.search(value):
         raise ValueError(f"{field_name} contains dangerous characters")
     return value
+
+
+def validate_gpu_name(name: str) -> None:
+    """Validate a GPU/encoder name identifier.
+
+    Empty strings are allowed (they mean "use default").
+    Non-empty names must be alphanumeric with underscores and hyphens only
+    to prevent command injection via encoder selection.
+    """
+    if not name:
+        return
+    if len(name) > MAX_GPU_NAME_LENGTH:
+        raise ValueError(f"GPU name exceeds maximum length of {MAX_GPU_NAME_LENGTH}")
+    for c in name:
+        if not c.isascii() or not (c.isalnum() or c in "_-"):
+            raise ValueError(f"Invalid GPU name: contains disallowed character '{c}'")
 
 
 def validate_json_value(value: dict, max_depth: int = 10, current_depth: int = 0) -> None:

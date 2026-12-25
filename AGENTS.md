@@ -15,11 +15,10 @@ upscaling, and AI-enhancing media files.
 | UI | React 18 + TypeScript + Tailwind + framer-motion | User interface, queue state, settings |
 | Shell | Rust (Tauri commands) | Process orchestration, settings, caches, validation, IPC surface |
 | Media engine (Python) | Python 3.11+ `PyEngine` | yt-dlp/TikTok download, FFmpeg workers, ONNX enhancement |
-| Media engine (C++) | `cpp_engine` (CMake) | High-performance conversion/reduction/upscale pipeline |
 
 The UI talks to Rust through Tauri commands (`rust/src-tauri/src/commands/`).
-Rust spawns the Python engine (`PyEngine/__main__.py`, JSON-lines IPC) and the
-native C++ engine, both of which shell out to FFmpeg/FFprobe sidecars.
+Rust spawns the Python engine (`PyEngine/__main__.py`, JSON-lines IPC), which
+shells out to FFmpeg/FFprobe sidecars.
 
 **Package manager**: npm only, in `rust/` (there is no root `package.json`).
 
@@ -62,17 +61,12 @@ Converter/
 │   ├── workers/               FFmpeg, downloader, enhancer, upscaler, reducer
 │   ├── formats/               Format tables and detection
 │   └── tests/                 Python unit/integration tests
-├── cpp_engine/
-│   ├── src/ include/          Native engine sources and headers
-│   ├── tests/worker_tests.cpp CTest suite
-│   └── CMakeLists.txt         Native build definition
 ├── scripts/                   Runtime setup/verification (Python) + build scripts
 └── .github/workflows/         ci.yml (Windows), linux.yml, release.yml
 ```
 
 Generated/ignored: `node_modules/`, `rust/src-tauri/target/`,
-`cpp_engine/build-linux/`, `rust/src-tauri/bin/linux/`,
-`rust/src-tauri/bin/python/`, `.runtime-downloads/`, `__pycache__/`,
+`rust/src-tauri/bin/linux/`, `rust/src-tauri/bin/python/`, `.runtime-downloads/`, `__pycache__/`,
 `.token-savior-cache.json` (MCP token-savior search cache; regenerates
 on demand — never edit or commit it).
 Never edit files under those paths; regenerate them with the setup scripts.
@@ -85,10 +79,9 @@ invent alternatives.
 ### Install / setup
 
 ```bash
-cd rust && npm ci --include=optional      # JS deps (keeps native bindings intact)
-cd rust && npm run setup:linux            # Linux: private Python runtime + C++ engine
+cd rust && npm ci --include=optional      # JS deps
+cd rust && npm run setup:linux            # Linux: private Python runtime
 python scripts/bundle_runtime.py          # Windows: bundled runtime
-./scripts/build_cpp_engine.ps1            # Windows: native engine
 ```
 
 ### Develop
@@ -130,9 +123,6 @@ rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/
 # Rust
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
 
-# C++ (requires `npm run setup:linux` first)
-ctest --test-dir cpp_engine/build-linux --output-on-failure
-
 # Runtime verification
 python3 scripts/verify_linux_runtime.py          # Linux
 python scripts/verify_bundled_runtime.py         # Windows
@@ -152,7 +142,6 @@ command. Integration coverage lives in `PyEngine/tests/test_integration.py`,
 ```bash
 npm ci --include=optional                 # in rust/
 npm run setup:linux                       # in rust/
-ctest --test-dir cpp_engine/build-linux --output-on-failure
 python3 scripts/verify_linux_runtime.py
 rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
 npm test                                  # in rust/
@@ -183,14 +172,14 @@ Derived from the existing code — match it rather than introducing a new style.
 - **Python**: module docstrings, type hints on public functions, module-level
   constants for limits, `ValueError` with a descriptive f-string for bad input.
   Validation helpers live in `PyEngine/core/security.py` — reuse them.
-- **C++**: keep worker logic in `cpp_engine/src/`, headers in `include/`, and
-  add coverage to `cpp_engine/tests/worker_tests.cpp`.
 - **Explicit error handling everywhere.** Never swallow a failure; surface a
   message the UI can show and log it through the existing debug console path.
 - **Validate all external input.** URLs, paths, file names, and sizes cross a
-  process boundary (UI → Rust → Python/C++). Every boundary validates.
-- **Minimal duplication.** Check `rust/src/lib/`, `PyEngine/core/`, and
-  `cpp_engine/src/` for an existing helper before writing a new one.
+  process boundary (UI → Rust → Python). Every boundary validates.
+- **Minimal duplication.** Check `rust/src/lib/` and `PyEngine/core/` for an
+  existing helper before writing a new one.
+- **C++ is no longer in use.** The `cpp_engine/` directory was removed; all
+  media processing now uses Python via `PyEngine`.
 - **No unnecessary abstraction.** No speculative interfaces, no premature
   factories, no new dependencies without a stated need.
 - **Formatting**: match the surrounding file (2-space indent, double quotes in
@@ -209,9 +198,9 @@ already available; reuse them.
 | --- | --- |
 | `orchestrator` | Team lead: reads the request, plans, delegates, sequences, reports |
 | `frontend-engineer` | `rust/src/**`, `rust/tests/**`, frontend config |
-| `backend-engineer` | `rust/src-tauri/src/**`, `PyEngine/**`, `cpp_engine/{src,include,tests}` |
+| `backend-engineer` | `rust/src-tauri/src/**`, `PyEngine/**` |
 | `database-engineer` | Persistence/data layer: settings, caches, models, config, migrations |
-| `devops-engineer` | `.github/`, `scripts/`, `rust/scripts/`, CMake, Tauri build config |
+| `devops-engineer` | `.github/`, `scripts/`, `rust/scripts/`, Tauri build config |
 | `qa-engineer` | Test suites and test-only files; runs the real test commands |
 
 ### Reused ECC agents (do not recreate)
@@ -224,8 +213,8 @@ already available; reuse them.
 | Final code review | `code-reviewer` (read-only, blocks on Critical/High) |
 | Test-first implementation | `tdd-guide` |
 | E2E (when a harness exists) | `e2e-runner` |
-| Language review | `rust-reviewer`, `cpp-reviewer`, `python-reviewer` |
-| Build/type errors | `build-error-resolver`, `rust-build-resolver`, `cpp-build-resolver` |
+| Language review | `rust-reviewer`, `python-reviewer` |
+| Build/type errors | `build-error-resolver`, `rust-build-resolver` |
 | Docs | `doc-updater`, `refactor-cleaner`, `explore`, `general` |
 
 ### Delegation flow
@@ -257,7 +246,7 @@ architect  →  implementation agent(s)  →  qa-engineer  →  security-reviewe
 | `/team-debug <issue>` | read-only investigation, then a scoped fix |
 
 ECC commands are available too (`/plan`, `/tdd`, `/code-review`, `/security`,
-`/orchestrate`, `/verify`, `/rust-review`, `/cpp-review`, `/python-review`, ...).
+`/orchestrate`, `/verify`, `/rust-review`, `/python-review`, ...).
 
 ## Agent Rules
 
@@ -266,7 +255,7 @@ Every agent must:
 1. Read `AGENTS.md` before substantial work.
 2. Inspect existing implementations before creating new ones.
 3. Prefer modifying existing systems over duplicating them.
-4. Follow the existing project architecture (UI → Rust → Python/C++).
+4. Follow the existing project architecture (UI → Rust → Python).
 5. Keep changes scoped to the assigned task.
 6. Never delete unrelated code.
 7. Never silently introduce breaking changes (public Tauri commands, IPC

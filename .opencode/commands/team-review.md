@@ -11,8 +11,7 @@ Review only — do not implement new features. Read `AGENTS.md` first.
 Run the real suites for the affected layers and report actual results:
 `cd rust && npm test`, `cd rust && npm run typecheck`,
 `cargo test --locked --manifest-path rust/src-tauri/Cargo.toml`,
-`python3 run_tests.py`, and `ctest --test-dir cpp_engine/build-linux
---output-on-failure` when C++ changed. Also probe the changed behavior's edge
+`python3 run_tests.py`. Also probe the changed behavior's edge
 cases. Verdict: PASS / FAIL / PARTIAL with failures reproduced.
 
 **Step 2 — security** (`security-reviewer`)

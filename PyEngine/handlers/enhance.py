@@ -1,54 +1,54 @@
-"""Enhance command handler – validates args, creates worker, wires callbacks."""
+"""AI enhancement command handler using Real-ESRGAN ONNX models."""
 import os
 from pathlib import Path
-
 from PyEngine.core.ipc import send_progress, send_finished
-from PyEngine.core.security import (
-    validate_file_exists,
-    validate_output_path,
-    validate_string,
-    validate_output_dir,
+from PyEngine.core.security import validate_file_exists, validate_output_path, validate_string
+from PyEngine.core.validation import (
+    ValidationError,
+    extract_input_output_paths,
 )
-from PyEngine.core.model_manager import MODEL_REGISTRY
 from PyEngine.workers.enhancer import EnhancerWorker
 
-ALLOWED_TYPES = {"video", "photo"}
-DEFAULT_TILE_SIZE = 256
-MIN_TILE_SIZE = 64
-MAX_TILE_SIZE = 512
+
+ALLOWED_MODELS = {"realesrgan-x4plus", "realesrgan-x2plus", "realesr-general-x4v3"}
+ALLOWED_FILE_TYPES = {"video", "photo"}
 
 
 def handle_start_enhance(cmd_args: dict):
     try:
-        input_path = cmd_args["input"]
-        output_path = cmd_args["output"]
+        input_path, output_path = extract_input_output_paths(cmd_args, "input", "output")
+        model = cmd_args["model"]
         file_type = cmd_args["file_type"]
     except KeyError as e:
         send_finished(False, f"Missing required field: {e}", "")
         return None
-
-    if not isinstance(input_path, str) or not input_path.strip():
-        send_finished(False, "input must be a non-empty string", "")
+    except ValidationError as e:
+        send_finished(False, str(e), "")
         return None
-    if not isinstance(output_path, str) or not output_path.strip():
-        send_finished(False, "output must be a non-empty string", "")
-        return None
-    if not isinstance(file_type, str) or file_type.lower().strip() not in ALLOWED_TYPES:
-        send_finished(False, f"file_type must be one of: {', '.join(sorted(ALLOWED_TYPES))}", "")
+    except ValueError as e:
+        send_finished(False, str(e), "")
         return None
 
+    if not isinstance(model, str) or not model.strip():
+        send_finished(False, "model must be a non-empty string", "")
+        return None
+    model = model.lower().strip()
+    if model not in ALLOWED_MODELS:
+        send_finished(False, f"Invalid model: {model}. Allowed: {', '.join(sorted(ALLOWED_MODELS))}", "")
+        return None
+
+    if not isinstance(file_type, str) or not file_type.strip():
+        send_finished(False, "file_type must be a non-empty string", "")
+        return None
     file_type = file_type.lower().strip()
-
-    model_name = cmd_args.get("model", "realesrgan-x4plus")
-    if not isinstance(model_name, str) or model_name not in MODEL_REGISTRY:
-        send_finished(False, f"Invalid model: {model_name}. Available: {', '.join(MODEL_REGISTRY)}", "")
+    if file_type not in ALLOWED_FILE_TYPES:
+        send_finished(False, f"Invalid file_type: {file_type}. Allowed: {', '.join(sorted(ALLOWED_FILE_TYPES))}", "")
         return None
 
-    tile_size = cmd_args.get("tile_size", DEFAULT_TILE_SIZE)
-    if not isinstance(tile_size, (int, float)) or not (MIN_TILE_SIZE <= tile_size <= MAX_TILE_SIZE):
-        send_finished(False, f"tile_size must be between {MIN_TILE_SIZE} and {MAX_TILE_SIZE}", "")
+    tile_size = cmd_args.get("tile_size", 256)
+    if not isinstance(tile_size, int) or tile_size < 64 or tile_size > 512:
+        send_finished(False, "tile_size must be an integer between 64 and 512", "")
         return None
-    tile_size = int(tile_size)
 
     use_gpu = cmd_args.get("use_gpu", False)
     if not isinstance(use_gpu, bool):
@@ -60,23 +60,14 @@ def handle_start_enhance(cmd_args: dict):
         selected_gpu = ""
 
     try:
-        input_path = validate_file_exists(input_path, "input")
-        output_path = validate_output_path(output_path, "output")
-        validate_string(file_type, "file_type", 32)
-        validate_string(model_name, "model", 64)
+        validated_input = validate_file_exists(input_path, "input")
+        validated_output = validate_output_path(output_path, "output")
+    except ValidationError as e:
+        send_finished(False, str(e), "")
+        return None
     except ValueError as e:
         send_finished(False, str(e), "")
         return None
-
-    output_parent = str(Path(output_path).parent)
-    try:
-        validate_output_dir(output_parent)
-    except ValueError:
-        try:
-            os.makedirs(output_parent, exist_ok=True)
-        except OSError as e:
-            send_finished(False, f"Cannot create output directory: {e}", "")
-            return None
 
     def on_progress(percent):
         send_progress(percent)
@@ -85,9 +76,10 @@ def handle_start_enhance(cmd_args: dict):
         send_finished(ok, message, file_path)
 
     worker = EnhancerWorker(
-        input_path=input_path,
-        output_path=output_path,
-        model_name=model_name,
+        input_path=validated_input,
+        output_path=validated_output,
+        file_type=file_type,
+        model=model,
         tile_size=tile_size,
         use_gpu=use_gpu,
         selected_gpu=selected_gpu,

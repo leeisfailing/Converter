@@ -181,19 +181,33 @@ pub async fn request<T: DeserializeOwned>(app: &AppHandle, value: serde_json::Va
     Err(format!("Engine returned no valid response: {stderr}"))
 }
 
+/// Validate that a prefix contains only safe characters for event names.
+/// Used to prevent event-prefix injection attacks.
+fn validate_prefix(prefix: &str) -> Result<(), String> {
+    // Allowlist of valid operation prefixes
+    const VALID_PREFIXES: &[&str] = &["download", "convert", "transcoder", "upscale", "enhance"];
+    if !VALID_PREFIXES.contains(&prefix) {
+        return Err(format!("Invalid operation prefix: {}", prefix));
+    }
+    Ok(())
+}
+
 /// Run an interactive command via the Python engine.
 /// `id` is a unique identifier echoed in all emitted events so the frontend
 /// can route progress/finished to the correct queue item.
 pub async fn run_interactive_command(app: AppHandle, value: serde_json::Value, prefix: &str, id: String) -> Result<(), String> {
     crate::validation::validate_string(&id, "id", 256)?;
     crate::validation::validate_json_value(&value, 10)?;
+    // Validate prefix to prevent event-name injection
+    validate_prefix(prefix)?;
     let ops = app.state::<crate::operations::Operations>();
     let op_type = match prefix {
         "download" => crate::operations::OpType::Download,
         "convert" => crate::operations::OpType::Convert,
         "transcoder" => crate::operations::OpType::Transcoder,
         "upscale" => crate::operations::OpType::Upscale,
-        _ => crate::operations::OpType::Convert,
+        "enhance" => crate::operations::OpType::Enhance,
+        _ => crate::operations::OpType::Convert, // This should never be reached due to validation above
     };
     let operation = ops.begin(op_type, id.clone()).await.map_err(|e| e.to_string())?;
     operation.wait_until_resumed().await?;

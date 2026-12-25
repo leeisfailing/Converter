@@ -25,7 +25,7 @@ if (!cargoPackageName) throw new Error('Cargo package name is missing.');
 const { binaryName, resourceName } = appImageLayout(config, linux, cargoPackageName);
 if (!existsSync(path.join(appdir, 'usr/bin', binaryName))) throw new Error(`AppImage is missing main executable ${binaryName}.`);
 const resources = path.join(appdir, 'usr/lib', resourceName);
-for (const relative of ['PyEngine/__main__.py', 'PyEngine/bin/python/bin/python3', 'gpu_engine']) {
+for (const relative of ['PyEngine/__main__.py', 'PyEngine/bin/python/bin/python3']) {
   if (!existsSync(path.join(resources, relative))) throw new Error(`AppImage is missing ${relative}.`);
 }
 // Execute detached resources using only the AppImage's bundled libraries.
@@ -56,20 +56,19 @@ with tempfile.TemporaryDirectory(prefix='AppImage media smoke ') as directory:
     source = Path(directory) / "source 'clip'.mp4"
     run([tools / 'converter-ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
          'testsrc2=size=160x120:rate=10:duration=1', '-c:v', 'libx264', source], env=env)
-    for backend, command in (('python', [sys.executable, '-B', resources / 'PyEngine/__main__.py']),
-                             ('cpp', [resources / 'gpu_engine'])):
-        output = Path(directory) / f'{backend} output.mp4'
-        request = {'cmd': 'start_convert', 'input': str(source), 'output': str(output),
-                   'format': 'mp4', 'use_gpu': False, 'preferred_encoder': ''}
-        asyncio.run(request_engine(command, request, resources, env))
-        metadata = json.loads(run([tools / 'converter-ffprobe', '-v', 'error',
+    for backend, command in (('python', [sys.executable, '-B', resources / 'PyEngine/__main__.py']),):
+      output = Path(directory) / f'{backend} output.mp4'
+      request = {'cmd': 'start_convert', 'input': str(source), 'output': str(output),
+                 'format': 'mp4', 'use_gpu': False, 'preferred_encoder': ''}
+      asyncio.run(request_engine(command, request, resources, env))
+      metadata = json.loads(run([tools / 'converter-ffprobe', '-v', 'error',
                                   '-show_streams', '-of', 'json', output], env=env).stdout)
-        assert metadata['streams'][0]['width'] == 160
-        reduced = Path(directory) / f'{backend} reduced.mp4'
-        request.update(cmd='start_transcoder', output=str(reduced), file_type='video', quality=60)
-        asyncio.run(request_engine(command, request, resources, env))
-        assert reduced.stat().st_size > 0
+      assert metadata['streams'][0]['width'] == 160
+      reduced = Path(directory) / f'{backend} reduced.mp4'
+      request.update(cmd='start_transcoder', output=str(reduced), file_type='video', quality=60)
+      asyncio.run(request_engine(command, request, resources, env))
+      assert reduced.stat().st_size > 0
 `;
 execFileSync(path.join(resources, 'PyEngine/bin/python/bin/python3'), ['-I', '-B', '-c', smoke, harness, resources, path.join(appdir, 'usr/bin')], { env, cwd: resources, stdio: 'inherit', timeout: 300_000 });
-console.log('Extracted AppImage imports, bundled tools, Python/C++ conversion and reduction verified.');
+console.log('Extracted AppImage imports, bundled tools, Python native conversion and reduction verified.');
 }

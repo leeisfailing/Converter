@@ -35,9 +35,6 @@ rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/
 # Rust
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
 
-# C++ (needs `cd rust && npm run setup:linux` first)
-ctest --test-dir cpp_engine/build-linux --output-on-failure
-
 # Runtime verification
 python3 scripts/verify_linux_runtime.py
 ```
@@ -67,7 +64,7 @@ report that gap rather than inventing a harness as a side effect.
 - Prefer editing/adding tests over changing production code. If production
   code is wrong, report it to the owning agent instead of fixing it silently.
 - Put tests where the project keeps them: `rust/tests/`, `PyEngine/tests/`,
-  `rust/src-tauri/tests/`, `cpp_engine/tests/worker_tests.cpp`.
+  `rust/src-tauri/tests/`.
 - Never weaken or delete an assertion to make a suite pass.
 - Use `NODE_OPTIONS=--no-experimental-webstorage npm test` on Node.js 26+ if
   jsdom reports an unavailable `localStorage`.

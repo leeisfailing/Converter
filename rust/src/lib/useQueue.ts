@@ -36,8 +36,8 @@ export function useQueue(onPauseChange?: (paused: boolean) => Promise<void>) {
   const [pausePending, setPausePending] = useState(false);
   const pauseTransition = useRef(false);
   const concurrencyRef = useRef<ConcurrencySnapshot>({
-    download: 1, convert: 1, transcoder: 1, upscale: 1,
-    activeDownload: 0, activeConvert: 0, activeTranscoder: 0, activeUpscale: 0,
+    download: 1, convert: 1, transcoder: 1, upscale: 1, enhance: 1,
+    activeDownload: 0, activeConvert: 0, activeTranscoder: 0, activeUpscale: 0, activeEnhance: 0,
   });
   const gpuReservations = useRef(new Map<string, string>());
   const inFlightIds = useRef(new Set<string>());
@@ -100,6 +100,7 @@ export function useQueue(onPauseChange?: (paused: boolean) => Promise<void>) {
       case "convert": return snap.convert;
       case "transcoder": return snap.transcoder;
       case "upscale": return snap.upscale;
+      case "enhance": return snap.enhance;
       default: return 1;
     }
   }, []);

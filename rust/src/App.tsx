@@ -8,7 +8,6 @@ import URLDownloader from "./components/URLDownloader";
 const FileConverter = lazy(() => import("./components/FileConverter"));
 const FileTranscoder = lazy(() => import("./components/FileTranscoder"));
 const Upscaler = lazy(() => import("./components/Upscaler"));
-const Enhancer = lazy(() => import("./components/Enhancer"));
 import QueueManager from "./components/QueueManager";
 import DebugConsole from "./components/DebugConsole";
 const SettingsPanel = lazy(() => import("./components/Settings"));
@@ -21,7 +20,6 @@ import { useKeyboardShortcuts } from "./lib/useKeyboardShortcuts";
 import {
   startDownload,
   startUpscale,
-  startEnhance,
   startConvertNative,
   startTranscoderNative,
   cancelOperationById,
@@ -38,13 +36,13 @@ import {
 import { prefersLightScheme, readStorage, writeStorage } from "./lib/storage";
 import type { AppSettings } from "./lib/tauri-commands";
 import type { QueueItem } from "./lib/queue-types";
-import { Download, ArrowRightLeft, Minimize2, ArrowUp, Sparkles, Zap, Settings } from "lucide-react";
+import { Download, ArrowRightLeft, Minimize2, ArrowUp, Zap, Settings } from "lucide-react";
 const About = lazy(() => import("./components/About"));
 const BugReport = lazy(() => import("./components/BugReport"));
 import { loadAppVersion, useAppVersion, checkForUpdate } from "./lib/updater";
 import UpdatePrompt from "./components/UpdatePrompt";
 
-type Mode = "download" | "convert" | "transcoder" | "upscale" | "enhance";
+type Mode = "download" | "convert" | "transcoder" | "upscale";
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -178,7 +176,6 @@ const MODE_CONFIG = [
   { id: "convert" as Mode, label: "Convert", icon: ArrowRightLeft },
   { id: "transcoder" as Mode, label: "Transcoder", icon: Minimize2 },
   { id: "upscale" as Mode, label: "Upscale", icon: ArrowUp },
-  { id: "enhance" as Mode, label: "Enhance", icon: Sparkles, badge: "BETA" },
 ];
 
 const modeTransition = {
@@ -285,17 +282,7 @@ export default function App() {
           preferred_encoder: currentSettings.preferredEncoder,
           selected_gpu: currentSettings.selectedGpu,
         });
-      } else if (item.type === "enhance") {
-        const input = await sanitizePath(item.inputPath!);
-        const output = await sanitizePath(item.outputPath!);
-        await startEnhance({
-          id: item.id, input, output,
-          file_type: item.enhanceFileType || "video",
-          model: item.enhanceModel || "realesrgan-x4plus",
-          tile_size: item.enhanceTileSize || 256,
-          use_gpu: currentSettings.useGpu,
-          selected_gpu: currentSettings.selectedGpu,
-        });
+
       }
     } catch (err) {
       console.error(`[queue] Failed: "${item.label}"`, err);
@@ -432,30 +419,7 @@ export default function App() {
     toast.addToast("info", "Added to queue", `${fileName} → ${target.toUpperCase()}`);
   }, [addToQueue, appSettings]);
 
-  const handleEnhanceAdd = useCallback(async (
-    inputPath: string, outputPath: string,
-    fileType: "video" | "photo",
-    model: string, tileSize: number,
-  ) => {
-    const safeInput = await sanitizePath(inputPath);
-    const safeOutput = await sanitizePath(outputPath);
-    const fileName = safeInput.split(/[\\/]/).pop() || safeInput;
-    const sepVal = sep();
-    const finalOutputPath = appSettings.outputDir
-      ? `${appSettings.outputDir}${sepVal}${safeOutput.split(/[\\/]/).pop()}` : safeOutput;
-    const modelLabel = model.replace("realesrgan-", "").replace("realesr-", "").toUpperCase();
-    addToQueue({
-      id: genId(),
-      type: "enhance",
-      status: "pending",
-      progress: 0,
-      inputPath: safeInput, outputPath: finalOutputPath,
-      enhanceModel: model, enhanceTileSize: tileSize, enhanceFileType: fileType,
-      label: `${fileName} → AI ${modelLabel}`,
-      createdAt: Date.now(),
-    });
-    toast.addToast("info", "Added to queue", `${fileName} → AI ${modelLabel}`);
-  }, [addToQueue, appSettings]);
+
 
   const handleConvertAdd = useCallback(async (
     inputPath: string, outputPath: string, outputFormat: string,
@@ -539,13 +503,12 @@ export default function App() {
             onWindowError={(message) => toast.addToast("error", "Window action failed", message)}
           />
           <nav className="workspace-nav" aria-label="Media tools">
-            {MODE_CONFIG.map(({ id, label, icon: Icon, badge }) => (
+            {MODE_CONFIG.map(({ id, label, icon: Icon }) => (
               <button type="button" key={id}
                 className="workspace-tab"
                 aria-current={!showSettings && mode === id ? "page" : undefined}
                 onClick={() => { setMode(id); setShowSettings(false); }}>
                 <Icon size={16} aria-hidden="true" />{label}
-                {badge && <span className="ml-1.5 inline-flex items-center rounded-md workspace-badge">{badge}</span>}
               </button>
             ))}
           </nav>
@@ -555,9 +518,9 @@ export default function App() {
               <div className="workspace-content mx-auto space-y-5">
                 <div className="workspace-intro">
                   <p className="workspace-eyebrow">{showSettings ? "Preferences" : "Media workspace"}</p>
-                  <h1>{showSettings ? "Make it yours" : mode === "download" ? "Save from a link" : mode === "convert" ? "Convert your media" : mode === "upscale" ? "See every detail" : mode === "enhance" ? "Give your media new life" : "Make room for more"}</h1>
-                  <p>{showSettings ? "Choose how Converter works for you." : mode === "download" ? "Paste a link, choose a format, and add it to your queue." : mode === "convert" ? "Choose a file and the format you need. We\u2019ll handle the rest." : mode === "upscale" ? "Enhance resolution with GPU-accelerated upscaling." : mode === "enhance" ? "Super-resolution and denoising using Real-ESRGAN neural networks." : "Find the right balance between file size and quality."}</p>
-                  {!showSettings && mode !== "download" && mode !== "enhance" && (
+                  <h1>{showSettings ? "Make it yours" : mode === "download" ? "Save from a link" : mode === "convert" ? "Convert your media" : mode === "upscale" ? "See every detail" : "Make room for more"}</h1>
+                  <p>{showSettings ? "Choose how Converter works for you." : mode === "download" ? "Paste a link, choose a format, and add it to your queue." : mode === "convert" ? "Choose a file and the format you need. We'll handle the rest." : mode === "upscale" ? "Enhance resolution with GPU-accelerated upscaling." : "Find the right balance between file size and quality."}</p>
+                  {!showSettings && mode !== "download" && (
                     <p className="text-[11px] text-app-success mt-1">
                       {gpuStatus(appSettings, nativeGpuInfo)}
                     </p>
@@ -600,11 +563,6 @@ export default function App() {
                       {mode === "upscale" && (
                         <motion.div key="upscale" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2, ease: "easeInOut" }}>
                           <Upscaler onAdd={handleUpscaleAdd} disabled={isProcessing} />
-                        </motion.div>
-                      )}
-                      {mode === "enhance" && (
-                        <motion.div key="enhance" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2, ease: "easeInOut" }}>
-                          <Enhancer onAdd={handleEnhanceAdd} disabled={isProcessing} />
                         </motion.div>
                       )}
                     </>

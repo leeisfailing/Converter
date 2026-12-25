@@ -1,4 +1,4 @@
-export type QueueItemType = "download" | "convert" | "transcoder" | "upscale" | "enhance";
+export type QueueItemType = "download" | "convert" | "transcoder" | "upscale";
 export type QueueItemStatus = "pending" | "active" | "completed" | "failed" | "cancelled";
 
 export interface QueueItem {
@@ -31,10 +31,6 @@ export interface QueueItem {
   // Upscale fields
   upscaleTarget?: string;
   upscaleFileType?: "video" | "photo";
-  // Enhance fields
-  enhanceModel?: string;
-  enhanceTileSize?: number;
-  enhanceFileType?: "video" | "photo";
   // Result
   resultPath?: string;
   error?: string;

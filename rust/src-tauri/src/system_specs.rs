@@ -15,6 +15,7 @@ pub struct ConcurrencyInfo {
     pub convert: usize,
     pub transcoder: usize,
     pub upscale: usize,
+    pub enhance: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -222,16 +223,23 @@ fn compute_concurrency_from(specs: &SystemSpecs) -> ConcurrencyInfo {
         1
     };
 
-    // Apply RAM-based throttling: if RAM is very low, reduce everything.
-    let (download, convert, transcoder, upscale) = if ram < 4.0 {
-        (download.min(2), 1, 1, 1)
-    } else if ram < 8.0 {
-        (download.min(4), convert.min(2), transcoder.min(2), upscale)
+    // Enhancement: ONNX-based, very VRAM/CPU intensive. Similar to upscale.
+    let enhance = if gpu_count > 0 {
+        gpu_count.clamp(1, 2)
     } else {
-        (download, convert, transcoder, upscale)
+        1
     };
 
-    ConcurrencyInfo { download, convert, transcoder, upscale }
+    // Apply RAM-based throttling: if RAM is very low, reduce everything.
+    let (download, convert, transcoder, upscale, enhance) = if ram < 4.0 {
+        (download.min(2), 1, 1, 1, 1)
+    } else if ram < 8.0 {
+        (download.min(4), convert.min(2), transcoder.min(2), upscale, enhance)
+    } else {
+        (download, convert, transcoder, upscale, enhance)
+    };
+
+    ConcurrencyInfo { download, convert, transcoder, upscale, enhance }
 }
 
 /// Get a human-readable description of detected specs.
@@ -239,7 +247,7 @@ pub fn system_summary() -> String {
     let specs = cached_specs();
     let conc = compute_concurrency_from(specs);
     format!(
-        "CPU: {} cores | RAM: {:.1} GB | GPU: {} | Concurrent — Download: {}, Convert: {}, Transcode: {}, Upscale: {}",
+        "CPU: {} cores | RAM: {:.1} GB | GPU: {} | Concurrent — Download: {}, Convert: {}, Transcode: {}, Upscale: {}, Enhance: {}",
         specs.logical_cores,
         specs.total_ram_gb,
         if specs.has_gpu { format!("{} vendor(s)", specs.gpu_count) } else { "None".into() },
@@ -247,6 +255,7 @@ pub fn system_summary() -> String {
         conc.convert,
         conc.transcoder,
         conc.upscale,
+        conc.enhance,
     )
 }
 

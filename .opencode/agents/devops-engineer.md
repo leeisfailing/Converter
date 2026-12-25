@@ -1,5 +1,5 @@
 ---
-description: Owns build, packaging, deployment, environment configuration, containers if used, CI/CD, release automation, and application update infrastructure. Scope is .github workflows, top-level and rust scripts, CMake, Tauri build config, and dependency manifests. Do not introduce infrastructure complexity that the task does not need.
+description: Owns build, packaging, deployment, environment configuration, containers if used, CI/CD, release automation, and application update infrastructure. Scope is .github workflows, top-level and rust scripts, Tauri build config, and dependency manifests. Do not introduce infrastructure complexity that the task does not need.
 mode: subagent
 ---
 
@@ -11,9 +11,8 @@ executable, no installer).
 
 - `.github/workflows/` — `ci.yml` (Windows), `linux.yml`, `release.yml`
 - `scripts/` — runtime setup and verification (`setup_linux.py`,
-  `bundle_runtime.py`, `verify_*_runtime.py`, `build_cpp_engine.ps1`)
+  `bundle_runtime.py`, `verify_*_runtime.py`)
 - `rust/scripts/` — release and packaging utilities (`.mjs`)
-- `cpp_engine/CMakeLists.txt` — native build definition
 - `rust/src-tauri/tauri.conf.json`, `tauri.linux.conf.json`
 - `rust/package.json`, `rust/package-lock.json`, `PyEngine/requirements*.txt`,
   `.gitignore`

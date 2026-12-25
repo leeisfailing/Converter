@@ -1,4 +1,4 @@
-use crate::{cache::AppCache, engine, cpp_engine, models::*, validation};
+use crate::{cache::AppCache, models::*, validation};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use std::{collections::HashMap, sync::{Arc, Mutex, OnceLock, Weak}};
@@ -64,6 +64,42 @@ fn detection_cache_key(path: &str, dev_mode: bool) -> String {
     format!("detect-v2:{dev_mode}:{path}")
 }
 
+/// Convert GPU info from Python detection to the GpuInfo response structure.
+impl GpuInfo {
+    fn from_response(response: serde_json::Value) -> Self {
+        let ok = response.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+        let available = response.get("available").and_then(|v| v.as_bool()).unwrap_or(false);
+        let encoder = response.get("encoder").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let vendor = response.get("vendor").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let hwaccel = response.get("hwaccel").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let name = response.get("name").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let message = response.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        
+        let all_encoders: Vec<EncoderInfo> = response.get("all_encoders")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter().filter_map(|item| {
+                    Some(EncoderInfo {
+                        id: item.get("id")?.as_str()?.to_string(),
+                        vendor: item.get("vendor")?.as_str()?.to_string(),
+                        label: item.get("label")?.as_str()?.to_string(),
+                    })
+                }).collect()
+            }).unwrap_or_default();
+        
+        Self {
+            ok,
+            available,
+            encoder,
+            vendor,
+            hwaccel,
+            name,
+            message,
+            all_encoders,
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn detect_file(app: AppHandle, path: String, dev_mode: bool) -> Result<DetectFileResponse, String> {
     validation::validate_file_exists(&path, "path")?;
@@ -83,7 +119,7 @@ pub async fn detect_file(app: AppHandle, path: String, dev_mode: bool) -> Result
 
     let req = DetectFileRequest { cmd: "detect_file", path: &path, dev_mode };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    let response: DetectFileResponse = engine::request(&app, cmd_json).await?;
+    let response: DetectFileResponse = crate::engine::request(&app, cmd_json).await?;
 
     // Cache the result
     if signature.is_some() && file_signature(&path) == signature {
@@ -99,7 +135,7 @@ pub async fn detect_url(app: AppHandle, url: String) -> Result<DetectUrlResponse
     validation::validate_url(&url)?;
     let req = DetectUrlRequest { cmd: "detect_url", url: &url };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    engine::request(&app, cmd_json).await
+    crate::engine::request(&app, cmd_json).await
 }
 
 #[tauri::command]
@@ -110,19 +146,17 @@ pub async fn detect_gpu(app: AppHandle, cache: tauri::State<'_, AppCache>) -> Re
     static GPU_PROBE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _guard = GPU_PROBE.lock().await;
     if let Some(cached) = cache.get_gpu("default").await { return Ok(cached); }
+    // Use GPU detection via Python engine
     let req = DetectGpuRequest { cmd: "detect_gpu" };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    let response: GpuInfo = if cpp_engine::binary_path_for_app(&app).is_some() {
-        cpp_engine::request(&app, cmd_json).await?
-    } else {
-        engine::request(&app, cmd_json).await?
-    };
+    let response: serde_json::Value = crate::engine::request(&app, cmd_json).await?;
+    let gpu_info = GpuInfo::from_response(response);
     // Only cache a usable probe: a transient failure must not stick for
     // `GPU_CACHE_TTL_SECS`.
-    if response.ok && response.available {
-        cache.set_gpu("default".into(), response.clone()).await;
+    if gpu_info.ok && gpu_info.available {
+        cache.set_gpu("default".into(), gpu_info.clone()).await;
     }
-    Ok(response)
+    Ok(gpu_info)
 }
 
 #[cfg(test)]

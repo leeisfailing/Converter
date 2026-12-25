@@ -12,7 +12,6 @@ C++ build tools, and WebView2. From the project root in PowerShell:
 
 ```powershell
 python scripts/bundle_runtime.py
-./scripts/build_cpp_engine.ps1
 python scripts/verify_bundled_runtime.py
 cd rust
 npm ci --include=optional
@@ -25,8 +24,7 @@ npm run build:installer
 npm run build:portable
 ```
 
-Runtime setup downloads pinned, hash-verified Python and media tools. The C++
-script builds and runs CTest before copying the native engine. Packaged users
+Runtime setup downloads pinned, hash-verified Python and media tools. Packaged users
 need WebView2; they do not need system Python, FFmpeg, or build tools.
 
 ## GitHub release setup

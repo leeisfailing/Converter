@@ -12,7 +12,6 @@ import {
   Clock,
   List,
   Layers,
-  Sparkles,
   X,
   Pause,
   Play,
@@ -67,7 +66,6 @@ const typeConfig: Record<string, { icon: typeof Download; color: string; bg: str
   convert: { icon: ArrowRightLeft, color: "text-app-accent", bg: "bg-app-accent-dim" },
   transcoder: { icon: Minimize2, color: "text-app-success", bg: "bg-app-success-dim" },
   upscale: { icon: ArrowUp, color: "text-app-accent", bg: "bg-app-accent-dim" },
-  enhance: { icon: Sparkles, color: "text-app-accent", bg: "bg-app-accent-dim" },
 };
 
 const staggerItem = {

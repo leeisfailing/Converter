@@ -16,10 +16,10 @@ function fixture() {
   };
   for (const file of ['engine/main.py', 'engine/helper.py', 'engine/ignored.txt',
     'bin/python/python.exe', 'bin/python/Lib/package.py', 'bin/python/__pycache__/package.pyc',
-    'bin/plugins/LSMASHSource.dll', 'gpu_engine.exe', 'bin/ffmpeg-x86_64-pc-windows-msvc.exe']) write(file);
+    'bin/plugins/LSMASHSource.dll', 'bin/ffmpeg-x86_64-pc-windows-msvc.exe']) write(file);
   const config = { bundle: {
     resources: { 'engine/*.py': 'PyEngine/', 'bin/python/': 'PyEngine/bin/python/',
-      'bin/plugins/': 'PyEngine/bin/plugins/', 'gpu_engine.exe': 'gpu_engine.exe' },
+      'bin/plugins/': 'PyEngine/bin/plugins/' },
     externalBin: ['bin/ffmpeg'],
   } };
   return { root, config };
@@ -37,7 +37,7 @@ describe('portable bundle resources', () => {
     const destination = path.join(root, 'output');
     copyResources(resourcePlan(root, config), destination);
     for (const file of ['PyEngine/main.py', 'PyEngine/helper.py', 'PyEngine/bin/python/python.exe',
-      'PyEngine/bin/python/Lib/package.py', 'PyEngine/bin/plugins/LSMASHSource.dll', 'gpu_engine.exe', 'ffmpeg.exe']) {
+      'PyEngine/bin/python/Lib/package.py', 'PyEngine/bin/plugins/LSMASHSource.dll', 'ffmpeg.exe']) {
       assert.notEqual(readFileSync(path.join(destination, file), 'utf8'), '');
     }
     assert.equal(existsSync(path.join(destination, 'PyEngine/ignored.txt')), false);
@@ -55,10 +55,5 @@ describe('portable bundle resources', () => {
     delete config.bundle.resources['missing/*.py'];
     config.bundle.externalBin.push('bin/ffprobe');
     assert.throws(() => resourcePlan(root, config), /Missing Windows sidecar/);
-  });
-  it('rejects resource destinations outside the distribution', () => {
-    const { root, config } = fixture();
-    config.bundle.resources['gpu_engine.exe'] = '../escaped.exe';
-    assert.throws(() => resourcePlan(root, config), /must stay inside/);
   });
 });

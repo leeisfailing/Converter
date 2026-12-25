@@ -2,7 +2,7 @@
 
 A desktop workspace for downloading, converting, compressing, upscaling, and
 AI-enhancing video, audio, and images. Built with Tauri 2, React, Rust, Python,
-C++, FFmpeg, yt-dlp, and ONNX Runtime.
+FFmpeg, yt-dlp, and ONNX Runtime.
 
 Download packages from this repository’s **Releases** tab and report bugs through
 **Issues**. [Linux release setup](docs/releases.md) ·
@@ -147,7 +147,7 @@ npm run tauri dev
 
 Linux's Tauri hooks also run setup before development and builds. Setup
 prepares SHA-256-verified private Python, Python packages, FFmpeg/FFprobe
-sidecars, and the C++ engine. First setup needs network access; subsequent runs
+sidecars. First setup needs network access; subsequent runs
 reuse prepared files and incremental builds. System Python is not modified.
 Optional VapourSynth must come from the Linux distribution.
 
@@ -161,7 +161,6 @@ In PowerShell, from the project root:
 
 ```powershell
 python scripts/bundle_runtime.py
-./scripts/build_cpp_engine.ps1
 cd rust
 npm ci --include=optional
 npm run tauri dev
@@ -289,7 +288,6 @@ node --test scripts/*.test.mjs
 Linux engines, from the project root after setup:
 
 ```bash
-ctest --test-dir cpp_engine/build-linux --output-on-failure
 python3 scripts/verify_linux_runtime.py
 rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
@@ -337,13 +335,13 @@ issue; saving does not submit it automatically.
 ## Architecture
 
 ```text
-React UI → Tauri Rust commands → Python / C++ engines → FFmpeg
+React UI → Tauri Rust commands -> Python engine → FFmpeg
 ```
 
 Rust validates requests, orchestrates processes, and manages settings/caches.
-Python handles downloads and ONNX enhancement through JSON-lines IPC. C++
-handles native conversion, reduction, and upscaling. React manages job state,
-progress, settings, and updates.
+Python handles downloads, conversion, reduction, upscaling, and ONNX
+enhancement through JSON-lines IPC. React manages job state, progress, settings,
+and updates.
 
 ```text
 Converter/
@@ -352,7 +350,6 @@ Converter/
 ├── rust/src-tauri/            Rust shell and Tauri configuration
 ├── rust/scripts/              Packaging, signing, and release utilities
 ├── PyEngine/                  Python engine and tests
-├── cpp_engine/                Native engine and CTest suite
 ├── scripts/                   Runtime setup and verification
 ├── docs/releases.md           Linux release and updater setup
 └── .github/workflows/         Platform checks and release automation

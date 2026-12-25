@@ -7,7 +7,7 @@ export function useQueueEvents(
   addToast: ReturnType<typeof useToast>["addToast"],
 ) {
   useEffect(() => {
-    const cleanup = (["download", "convert", "transcoder", "upscale", "enhance"] as const).map((type) =>
+    const cleanup = (["download", "convert", "transcoder", "upscale"] as const).map((type) =>
       registerListeners(type, {
         onProgress: (id, progress) => updateItemStatus(id, "active", { progress }),
         onDownloadStatus: (id, speed, eta, isLive, phase) =>
@@ -17,7 +17,7 @@ export function useQueueEvents(
             ...(ok ? { progress: 100 } : {}), resultPath: filePath || undefined, error: ok ? undefined : message,
             downloadSpeed: 0, downloadEta: 0,
           });
-          const title = type === "convert" ? "Conversion" : type === "transcoder" ? "Transcode" : type === "upscale" ? "Upscale" : type === "enhance" ? "Enhance" : "Download";
+          const title = type === "convert" ? "Conversion" : type === "transcoder" ? "Transcode" : type === "upscale" ? "Upscale" : "Download";
           addToast(ok ? "success" : "error", `${title} ${ok ? "complete" : "failed"}`, message);
         },
       }),

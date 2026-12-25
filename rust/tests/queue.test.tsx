@@ -100,7 +100,7 @@ describe("media queue", () => {
     await act(async () => {});
     act(() => { view.result.current.enqueue(item("one")); });
     view.rerender();
-    expect(events.cleanups).toHaveLength(15);
+    expect(events.cleanups).toHaveLength(12);
     view.unmount();
     expect(events.cleanups.every((fn) => fn.mock.calls.length === 1)).toBe(true);
   });

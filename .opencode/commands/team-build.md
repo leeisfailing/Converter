@@ -19,9 +19,9 @@ decomposition into steps with explicit file ownership per step.
 **Phase 2 — implement**
 Launch the specialists the plan names, in dependency order:
 - `database-engineer` — persistence/schema/settings shape, when touched
-- `backend-engineer` — Rust commands, PyEngine, cpp_engine
+- `backend-engineer` — Rust commands, PyEngine
 - `frontend-engineer` — React/TypeScript UI
-- `devops-engineer` — CI, packaging, build scripts, CMake
+- `devops-engineer` — CI, packaging, build scripts
 
 Run two specialists in parallel only when their file sets are disjoint; never
 let two agents edit the same file. Give each a scoped brief: goal, owned

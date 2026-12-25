@@ -1,6 +1,4 @@
-use crate::engine;
-use crate::cpp_engine;
-use crate::validation;
+use crate::{engine, validation};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
@@ -12,7 +10,7 @@ pub async fn get_concurrency(app: AppHandle) -> Result<crate::operations::Concur
 
 // Sidecars use use_gpu for automatic selection and preferred_encoder for
 // explicit hardware selection. Translate the UI choice at this boundary.
-fn sidecar_encoder_selection(use_gpu: bool, preferred: String, selected: &str) -> (bool, String) {
+pub(crate) fn sidecar_encoder_selection(use_gpu: bool, preferred: String, selected: &str) -> (bool, String) {
     if use_gpu && !selected.is_empty() {
         (false, selected.to_owned())
     } else {
@@ -82,7 +80,7 @@ struct EnhanceRequest<'a> {
     model: &'a str,
     tile_size: u32,
     use_gpu: bool,
-    selected_gpu: &'a str,
+    selected_gpu: Option<&'a str>,
 }
 
 #[tauri::command]
@@ -103,13 +101,20 @@ pub async fn start_convert(
 
     let gpu_str = selected_gpu.unwrap_or_default();
     let (use_gpu, preferred_encoder) = sidecar_encoder_selection(use_gpu, preferred_encoder, &gpu_str);
-    let req = ConvertRequest { id: &id, cmd: "start_convert", input: &input, output: &output, format: &format, dev_mode, use_gpu, preferred_encoder, selected_gpu: &gpu_str };
+
+    let req = ConvertRequest {
+        id: &id,
+        cmd: "start_convert",
+        input: &input,
+        output: &output,
+        format: &format,
+        dev_mode,
+        use_gpu,
+        preferred_encoder,
+        selected_gpu: &gpu_str,
+    };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    if cpp_engine::binary_path_for_app(&app).is_some() {
-        cpp_engine::run_interactive_command(app, cmd_json, "convert", id).await
-    } else {
-        engine::run_interactive_command(app, cmd_json, "convert", id).await
-    }
+    engine::run_interactive_command(app, cmd_json, "convert", id).await
 }
 
 #[tauri::command]
@@ -168,13 +173,21 @@ pub async fn start_transcoder(
 
     let gpu_str = selected_gpu.unwrap_or_default();
     let (use_gpu, preferred_encoder) = sidecar_encoder_selection(use_gpu, preferred_encoder, &gpu_str);
-    let req = TranscoderRequest { id: &id, cmd: "start_transcoder", input: &input, output: &output, quality, target_bytes, file_type: &file_type, use_gpu, preferred_encoder, selected_gpu: &gpu_str };
+
+    let req = TranscoderRequest {
+        id: &id,
+        cmd: "start_transcoder",
+        input: &input,
+        output: &output,
+        quality,
+        target_bytes,
+        file_type: &file_type,
+        use_gpu,
+        preferred_encoder,
+        selected_gpu: &gpu_str,
+    };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    if target_bytes.is_none() && cpp_engine::binary_path_for_app(&app).is_some() {
-        cpp_engine::run_interactive_command(app, cmd_json, "transcoder", id).await
-    } else {
-        engine::run_interactive_command(app, cmd_json, "transcoder", id).await
-    }
+    engine::run_interactive_command(app, cmd_json, "transcoder", id).await
 }
 
 #[tauri::command]
@@ -200,13 +213,20 @@ pub async fn start_upscale(
 
     let gpu_str = selected_gpu.unwrap_or_default();
     let (use_gpu, preferred_encoder) = sidecar_encoder_selection(use_gpu, preferred_encoder, &gpu_str);
-    let req = UpscaleRequest { id: &id, cmd: "start_upscale", input: &input, output: &output, target: &target, file_type: &file_type, use_gpu, preferred_encoder, selected_gpu: &gpu_str };
+
+    let req = UpscaleRequest {
+        id: &id,
+        cmd: "start_upscale",
+        input: &input,
+        output: &output,
+        target: &target,
+        file_type: &file_type,
+        use_gpu,
+        preferred_encoder,
+        selected_gpu: &gpu_str,
+    };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    if cpp_engine::binary_path_for_app(&app).is_some() {
-        cpp_engine::run_interactive_command(app, cmd_json, "upscale", id).await
-    } else {
-        engine::run_interactive_command(app, cmd_json, "upscale", id).await
-    }
+    engine::run_interactive_command(app, cmd_json, "upscale", id).await
 }
 
 #[tauri::command]
@@ -226,14 +246,14 @@ pub async fn start_enhance(
     if !matches!(file_type.as_str(), "video" | "photo") {
         return Err("file_type must be one of: video, photo".to_string());
     }
+    if tile_size == 0 || tile_size > 512 {
+        return Err("tile_size must be between 64 and 512".to_string());
+    }
     if !matches!(model.as_str(), "realesrgan-x4plus" | "realesrgan-x2plus" | "realesr-general-x4v3") {
         return Err("model must be one of: realesrgan-x4plus, realesrgan-x2plus, realesr-general-x4v3".to_string());
     }
-    if tile_size < 64 || tile_size > 512 {
-        return Err("tile_size must be between 64 and 512".to_string());
-    }
 
-    let gpu_str = selected_gpu.unwrap_or_default();
+    let gpu_str = selected_gpu.as_deref().unwrap_or("");
     let req = EnhanceRequest {
         id: &id,
         cmd: "start_enhance",
@@ -243,7 +263,7 @@ pub async fn start_enhance(
         model: &model,
         tile_size,
         use_gpu,
-        selected_gpu: &gpu_str,
+        selected_gpu: if gpu_str.is_empty() { None } else { Some(gpu_str) },
     };
     let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
     engine::run_interactive_command(app, cmd_json, "enhance", id).await

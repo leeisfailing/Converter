@@ -18,7 +18,6 @@ function libraries(directory) {
   });
 }
 const binaries = [path.join(runtime, 'bin/python3'), ...libraries(runtime),
-  path.join(root, '../cpp_engine/build-linux/gpu_engine'),
   ...['ffmpeg', 'ffprobe'].map(name => path.join(root, `src-tauri/bin/converter-${name}-${triple}`))];
 const files = {};
 // Bundle dependencies of all media binaries and Python extensions. glibc and

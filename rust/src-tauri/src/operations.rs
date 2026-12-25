@@ -15,6 +15,7 @@ pub enum OpType {
     Convert,
     Transcoder,
     Upscale,
+    Enhance,
 }
 
 impl OpType {
@@ -24,6 +25,7 @@ impl OpType {
             OpType::Convert => "convert",
             OpType::Transcoder => "transcoder",
             OpType::Upscale => "upscale",
+            OpType::Enhance => "enhance",
         }
     }
 }
@@ -105,6 +107,7 @@ impl Default for Operations {
             convert: 1,
             transcoder: 1,
             upscale: 1,
+            enhance: 1,
         })
     }
 }
@@ -119,6 +122,7 @@ impl Operations {
             (OpType::Convert, limits.convert),
             (OpType::Transcoder, limits.transcoder),
             (OpType::Upscale, limits.upscale),
+            (OpType::Enhance, limits.enhance),
         ];
         for &(t, limit) in pairs {
             let limit = limit.max(1);
@@ -200,10 +204,12 @@ impl Operations {
             convert: self.max_permits(OpType::Convert),
             transcoder: self.max_permits(OpType::Transcoder),
             upscale: self.max_permits(OpType::Upscale),
+            enhance: self.max_permits(OpType::Enhance),
             active_download: self.active_count(OpType::Download),
             active_convert: self.active_count(OpType::Convert),
             active_transcoder: self.active_count(OpType::Transcoder),
             active_upscale: self.active_count(OpType::Upscale),
+            active_enhance: self.active_count(OpType::Enhance),
         }
     }
 
@@ -219,10 +225,12 @@ pub struct ConcurrencySnapshot {
     pub convert: usize,
     pub transcoder: usize,
     pub upscale: usize,
+    pub enhance: usize,
     pub active_download: usize,
     pub active_convert: usize,
     pub active_transcoder: usize,
     pub active_upscale: usize,
+    pub active_enhance: usize,
 }
 
 #[cfg(test)]
@@ -232,7 +240,7 @@ mod tests {
     #[tokio::test]
     async fn begin_acquires_permit() {
         let ops = Operations::from_limits(&crate::system_specs::ConcurrencyInfo {
-            download: 2, convert: 1, transcoder: 1, upscale: 1,
+            download: 2, convert: 1, transcoder: 1, upscale: 1, enhance: 1,
         });
         let op1 = ops.begin(OpType::Download, "1".into()).await.unwrap();
         assert!(!op1.is_cancelled());
@@ -249,7 +257,7 @@ mod tests {
     #[tokio::test]
     async fn different_types_are_independent() {
         let ops = Operations::from_limits(&crate::system_specs::ConcurrencyInfo {
-            download: 1, convert: 1, transcoder: 1, upscale: 1,
+            download: 1, convert: 1, transcoder: 1, upscale: 1, enhance: 1,
         });
         let _op1 = ops.begin(OpType::Download, "1".into()).await.unwrap();
         let op2 = ops.begin(OpType::Convert, "2".into()).await.unwrap();
@@ -259,7 +267,7 @@ mod tests {
     #[tokio::test]
     async fn concurrency_respects_limit() {
         let ops = Operations::from_limits(&crate::system_specs::ConcurrencyInfo {
-            download: 2, convert: 1, transcoder: 1, upscale: 1,
+            download: 2, convert: 1, transcoder: 1, upscale: 1, enhance: 1,
         });
         let _a = ops.begin(OpType::Download, "a".into()).await.unwrap();
         let _b = ops.begin(OpType::Download, "b".into()).await.unwrap();
@@ -273,7 +281,7 @@ mod tests {
     #[test]
     fn cancel_by_id() {
         let ops = Operations::from_limits(&crate::system_specs::ConcurrencyInfo {
-            download: 2, convert: 1, transcoder: 1, upscale: 1,
+            download: 2, convert: 1, transcoder: 1, upscale: 1, enhance: 1,
         });
         // Simulate an active operation
         let cancelled = Arc::new(AtomicBool::new(false));

@@ -1,5 +1,5 @@
 ---
-description: Implements the React/TypeScript UI — components, state management, forms, accessibility, responsive layout, Tauri command wrappers, and frontend performance. Scope is rust/src and rust/tests plus frontend config. Use for any change inside the UI layer; do not route Rust, Python, or C++ work here.
+description: Implements the React/TypeScript UI — components, state management, forms, accessibility, responsive layout, Tauri command wrappers, and frontend performance. Scope is rust/src and rust/tests plus frontend config. Use for any change inside the UI layer; do not route Rust or Python work here.
 mode: subagent
 ---
 
@@ -13,7 +13,7 @@ You are the frontend engineer for Converter, a Tauri desktop app.
 - Frontend config: `rust/package.json`, `rust/vite.config.ts`,
   `rust/tailwind.config.js`, `rust/tsconfig*.json`
 
-Everything else (Rust commands, `PyEngine/`, `cpp_engine/`, `.github/`,
+Everything else (Rust commands, `PyEngine/`, `.github/`,
 `scripts/`) belongs to other specialists. If a fix requires changing them,
 report that instead of editing outside your scope.
 

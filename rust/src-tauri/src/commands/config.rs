@@ -2,6 +2,19 @@ use crate::models::*;
 use crate::settings::AppSettings;
 use crate::{settings, validation};
 
+/// Validate GPU name/encoder identifier - alphanumeric with underscores and hyphens only
+fn validate_gpu_name(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Ok(()); // Empty is allowed (use default)
+    }
+    for c in name.chars() {
+        if !c.is_ascii_alphanumeric() && c != '_' && c != '-' {
+            return Err(format!("Invalid GPU name: contains disallowed character '{}'", c));
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn get_settings() -> Result<AppSettingsResponse, String> {
     let s = tokio::task::spawn_blocking(settings::load_settings)
@@ -22,6 +35,13 @@ pub async fn save_settings(
 ) -> Result<AppSettingsResponse, String> {
     validation::validate_output_dir(&download_dir)?;
     validation::validate_output_dir(&output_dir)?;
+    // Validate GPU names to prevent command injection via encoder selection
+    if let Some(ref gpu) = selected_gpu {
+        validate_gpu_name(gpu)?;
+    }
+    if !preferred_encoder.is_empty() {
+        validate_gpu_name(&preferred_encoder)?;
+    }
 
     let s = AppSettings {
         download_dir,

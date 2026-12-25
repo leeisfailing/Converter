@@ -10,7 +10,7 @@ Read `AGENTS.md` first. Investigate before editing.
 **Phase 1 — read-only diagnosis (no edits)**
 1. Restate the report: exact steps/inputs, observed result, expected result.
 2. Locate the code path across layers — UI (`rust/src/`) → Rust commands
-   (`rust/src-tauri/src/`) → Python (`PyEngine/`) → C++ (`cpp_engine/`).
+   (`rust/src-tauri/src/`) → Python (`PyEngine/`).
    Use `explore` for searching; read the actual implementation.
 3. Reproduce it. Prefer a failing test written first (hand that to
    `qa-engineer`, or use the ECC `tdd` workflow). Show the failure before
@@ -31,8 +31,7 @@ Read `AGENTS.md` first. Investigate before editing.
 **Phase 3 — verify**
 - Re-run the failing test until green, then run the layer's full suite:
   `cd rust && npm test`, `cargo test --locked --manifest-path
-  rust/src-tauri/Cargo.toml`, `python3 run_tests.py`, `ctest --test-dir
-  cpp_engine/build-linux --output-on-failure`, plus `cd rust && npm run
+  rust/src-tauri/Cargo.toml`, `python3 run_tests.py`, plus `cd rust && npm run
   typecheck` for TS changes.
 - Run `security-reviewer` when validation, paths, process execution, or
   external calls were touched.

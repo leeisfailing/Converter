@@ -6,11 +6,9 @@ use tauri::Manager;
 
 mod cache;
 mod commands;
-mod cpp_engine;
 mod engine;
-mod media_engine;
+pub mod operations;
 mod models;
-mod operations;
 mod paths;
 mod persistent_cache;
 mod plugin_system;
@@ -68,10 +66,6 @@ pub fn run() {
                     if let Some(py_engine) = handle.try_state::<engine::PythonEngine>() {
                         py_engine.shutdown().await;
                     }
-                    // Kill C++ engine process
-                    if let Some(cpp_engine) = handle.try_state::<cpp_engine::CppEngine>() {
-                        cpp_engine.shutdown().await;
-                    }
                     // Flush persistent cache to disk
                     persistent_cache::PersistentCache::global().flush().await;
                     log::info!("All engine processes killed, cache flushed");
@@ -80,7 +74,6 @@ pub fn run() {
             }
         })
         .manage(engine::PythonEngine::default())
-        .manage(cpp_engine::CppEngine::default())
         .manage(operations::Operations::from_limits(&system_specs::compute_concurrency()))
         .manage(cache::AppCache::default())
         .manage(persistent_cache::PersistentCache::global().clone())
@@ -98,7 +91,6 @@ pub fn run() {
             commands::media::start_enhance,
             engine::cancel_operation,
             engine::cancel_operation_by_id,
-            cpp_engine::cancel_cpp_operation,
             commands::config::get_settings,
             commands::config::save_settings,
             commands::config::reset_settings,
@@ -110,11 +102,6 @@ pub fn run() {
             system_specs::check_upscale,
             persistent_cache::get_persistent_cache_stats,
             persistent_cache::clear_persistent_cache,
-            // Native Rust engine
-            media_engine::probe_file,
-            media_engine::detect_gpus_native,
-            media_engine::start_convert_native,
-            media_engine::start_transcoder_native,
             // C ABI plugin system
             plugin_system::plugin_list,
             plugin_system::plugin_load,

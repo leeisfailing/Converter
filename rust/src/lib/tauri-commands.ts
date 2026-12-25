@@ -324,7 +324,6 @@ export async function cancelOperation(): Promise<void> {
   console.log(`[cmd] cancelOperation()`);
   try {
     await invoke("cancel_operation");
-    await invoke("cancel_cpp_operation");
     console.log(`[cmd] cancelOperation => done`);
   } catch (err) {
     console.error(`[cmd] cancelOperation failed:`, err);
@@ -553,10 +552,12 @@ export interface ConcurrencySnapshot {
   convert: number;
   transcoder: number;
   upscale: number;
+  enhance: number;
   activeDownload: number;
   activeConvert: number;
   activeTranscoder: number;
   activeUpscale: number;
+  activeEnhance: number;
 }
 
 export async function getConcurrency(): Promise<ConcurrencySnapshot> {

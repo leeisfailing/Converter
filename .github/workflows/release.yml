@@ -25,7 +25,7 @@ jobs:
     environment:
       name: release
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4.5.0
         with:
           # Do not persist GITHUB_TOKEN in .git/config: later steps run
           # `npm ci` / `cargo test`, and tauri-action reads GITHUB_TOKEN from env.
@@ -47,13 +47,13 @@ jobs:
           } catch {
             if ($_.Exception.Response.StatusCode.value__ -ne 404) { throw }
           }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@v4.2.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: rust/package-lock.json
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-      - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2.5.4
         with:
           workspaces: rust/src-tauri -> target
       - name: Install frontend dependencies
@@ -77,7 +77,7 @@ jobs:
         run: cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
       - name: Build signed installers
         id: build
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        uses: tauri-apps/tauri-action@v0.17.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -149,7 +149,7 @@ jobs:
           "release-draft=$($release.draft.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           Write-Host "Release assets verified: $($release.assets.name -join ', ')"
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: |
             rust/src-tauri/target/release/bundle/msi/*.msi
@@ -172,3 +172,4 @@ jobs:
                 "Cache-Control" = "no-cache, no-store, must-revalidate"
               } `
               -InFile $env:MANIFEST_PATH
+          }

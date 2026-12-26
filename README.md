@@ -4,7 +4,7 @@ A desktop workspace for downloading, converting, compressing, upscaling, and
 AI-enhancing video, audio, and images. Built with Tauri 2, React, Rust, FFmpeg,
 yt-dlp, and ONNX Runtime.
 
-Download packages from this repository’s **Releases** tab and report bugs through
+Download packages from this repository's **Releases** tab and report bugs through
 **Issues**. [Linux release setup](docs/releases.md) ·
 [Windows release setup](docs/windows-releases.md) · [Privacy](PRIVACY.md)
 
@@ -163,12 +163,14 @@ also build and verify an unsigned AppImage on Ubuntu and upload it as the
 `linux-appimage-smoke` Actions artifact. This artifact is for testing, not
 signed updater distribution.
 
-## Linux GitHub Actions and Releases
+## GitHub Actions and Releases
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| [Linux](.github/workflows/linux.yml) | Main/master pushes, PRs, manual checks, release calls | Test Linux; build signed AppImage for release calls |
-| [Linux Release](.github/workflows/linux-release.yml) | `linux-v*` pushes or manual runs on a version tag | Verify and publish Linux packages and update metadata |
+| [Checks](.github/workflows/ci.yml) | Push to `main`, `master`, `Windows` branches; PRs | Windows CI: test and validate |
+| [Linux](.github/workflows/linux.yml) | Push to `main`, `master` branches; PRs | Linux CI: test and build AppImage |
+| [Linux Release](.github/workflows/linux-release.yml) | `linux-v*` tags; manual runs | Publish signed Linux release |
+| [Release](.github/workflows/release.yml) | `v*` tags; manual runs | Publish signed Windows release |
 
 Windows [checks](.github/workflows/ci.yml) run on `main`, `master`, and `Windows`
 pushes and pull requests. The Windows

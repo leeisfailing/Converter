@@ -1,0 +1,40 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/rust"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    groups:
+      dev-dependencies:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "tauri"
+          - "@tauri-apps/*"
+      tauri-dependencies:
+        patterns:
+          - "tauri"
+          - "@tauri-apps/*"
+    reviewers:
+      - "leeyi"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+
+  - package-ecosystem: "cargo"
+    directory: "/rust/src-tauri"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "leeyi"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"

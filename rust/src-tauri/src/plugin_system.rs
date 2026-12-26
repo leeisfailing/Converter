@@ -6,7 +6,6 @@
 //! - C / C++ (native performance)
 //! - Go (via `//export` cgo)
 //! - Rust (via `#[no_mangle] extern "C"`)
-//! - Python (via ctypes/cffi)
 //! - Zig, Nim, D, etc.
 //!
 //! # Plugin API

@@ -19,7 +19,7 @@ decomposition into steps with explicit file ownership per step.
 **Phase 2 — implement**
 Launch the specialists the plan names, in dependency order:
 - `database-engineer` — persistence/schema/settings shape, when touched
-- `backend-engineer` — Rust commands, PyEngine
+- `backend-engineer` — Rust commands, native media engine
 - `frontend-engineer` — React/TypeScript UI
 - `devops-engineer` — CI, packaging, build scripts
 
@@ -29,8 +29,7 @@ paths, and the validation command to run.
 
 **Phase 3 — test**
 Delegate to `qa-engineer`. It must execute the real suites
-(`npm test`, `npm run typecheck`, `cargo test`, `python3 run_tests.py`,
-`ctest`, runtime verification as applicable) and report actual results —
+(`npm test`, `npm run typecheck`, `cargo test`) and report actual results —
 not a reading of the code. Send failures back to the owning implementer and
 re-run until green.
 

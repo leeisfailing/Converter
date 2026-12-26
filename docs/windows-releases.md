@@ -7,14 +7,12 @@ must be built on Windows x64 with the MSVC toolchain.
 
 ## Checks and local builds
 
-Install Node.js 24, Python 3.11+, CMake 3.20+, stable Rust/MSVC, Visual Studio
+Install Node.js 24, CMake 3.20+, stable Rust/MSVC, Visual Studio
 C++ build tools, and WebView2. From the project root in PowerShell:
 
 ```powershell
-python scripts/bundle_runtime.py
-python scripts/verify_bundled_runtime.py
 cd rust
-npm ci --include=optional
+npm ci --include-optional
 npm run typecheck
 npm test
 npm run build
@@ -24,7 +22,7 @@ npm run build:installer
 npm run build:portable
 ```
 
-Runtime setup downloads pinned, hash-verified Python and media tools. Packaged users
+Runtime setup downloads pinned media tools. Packaged users
 need WebView2; they do not need system Python, FFmpeg, or build tools.
 
 ## GitHub release setup

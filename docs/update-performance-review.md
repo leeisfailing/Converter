@@ -17,9 +17,9 @@ checks their owners, and preserves suspension counts it did not introduce.
 The screenshot showed NVIDIA encoder utilization at 100%; low general GPU
 utilization does not mean NVENC was unused. The other GPU may render the desktop.
 GPU selection controls media encoding, with CPU use still possible for audio,
-I/O, and unsupported decoding/filtering. A real target-size bug was fixed:
+I/O, and unsupported decoding/filtering. A target-size bug was fixed:
 NVENC/AMF fallback trials now use bitrate-controlled modes so retry budgets
-change output size. Python trial progress now advances during encoding.
+change output size.
 
 ## Update diagnosis and recovery
 
@@ -45,7 +45,6 @@ changes and require a new signed package before installed users receive them.
 
 - Frontend: 297 tests across 30 files passed; typecheck and production build passed.
 - Final targeted queue/updater/command checks: 74 tests passed.
-- Bundled Python: 113 tests run, one Windows-only skip, all others passed.
 - Rust: 79 library and four startup tests passed.
 - Native C++ build and both CTests passed.
 - Linux runtime/native verification and v4.0.10 release/resource validation passed.
@@ -62,10 +61,6 @@ AppImage update/restart were not exercised. No new v4.0.10 binary was published.
 ## Files changed
 
 ```text
-PyEngine/tests/test_inventory_performance.py
-PyEngine/tests/test_media_pipelines.py
-PyEngine/tests/test_target_size.py
-PyEngine/workers/target_size.py
 README.md
 cpp_engine/src/target_size.cpp
 rust/src-tauri/src/cpp_engine.rs

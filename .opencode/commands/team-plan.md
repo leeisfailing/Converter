@@ -19,7 +19,7 @@ Do not implement anything in this command — planning only.
 
 Return a plan with:
 
-- **Affected modules** — exact paths per layer (UI / Rust / Python / C++).
+- **Affected modules** — exact paths per layer (UI / Rust / Rust media engine).
 - **Interfaces & contracts** — commands, IPC messages, settings keys, file
   formats that change, with before/after shapes.
 - **Task decomposition** — ordered steps, each small enough for one agent,

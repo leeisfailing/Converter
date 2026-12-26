@@ -55,9 +55,9 @@ repository permissions; only the final publish job receives `contents: write`.
 2. Run `npm run release:check -- --linux-only` from `rust/` and the appropriate Linux test suites.
 3. Commit the release change and push the matching stable `linux-v<version>` tag.
    A manual Linux Release run must also select a matching tag, not a branch.
-4. Linux runs the frontend, C++, private Python and Rust tests before packaging.
+4. Linux runs the frontend, Rust tests before packaging.
    The packaging job uses the **linux-release** environment, builds a signed AppImage,
-   extracts it, checks resource layout and exercises its Python/media tools.
+   extracts it, checks resource layout and exercises its media tools.
 5. The final job verifies the AppImage signature against the retained public key,
    creates `latest.json` using release notes from
    `docs/releases/linux-v<version>.md` when available, uploads a draft and verifies uploaded assets before publishing.
@@ -113,22 +113,16 @@ If the artifact has expired or provenance/signature validation fails, recovery s
 Run npm commands from `rust/`:
 
 ```bash
-npm run setup:linux
 npm run release:check -- --linux-only
 npm run build:linux
 ```
 
 Set `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as environment
-variables for signed updater artifacts. Runtime setup downloads private Python and
-its packages. Linux packaging also requires `libcrypt1` on Ubuntu/Debian or
-`libxcrypt-compat` on Arch because Python's `_crypt` extension needs `libcrypt.so.1`.
+variables for signed updater artifacts. Linux packaging also requires `libcrypt1` on Ubuntu/Debian or
+`libxcrypt-compat` on Arch.
 
-The AppImage contains Python, its packages, FFmpeg/FFprobe, the C++ engine and their
-shared dependencies. glibc, GPU drivers, GBM/DRM, Fontconfig and its font-library
-dependencies remain host-provided. Canonical host library names are excluded;
-private Python packages and their hashed OpenCV libraries remain bundled. Releases build on
-Ubuntu 24.04; older glibc distributions and musl systems are not guaranteed compatible.
-Source builds support additional architectures, but this release workflow ships x64 only.
+The AppImage contains FFmpeg/FFprobe and the Rust engine with their shared dependencies.
+glibc, GPU drivers, GBM/DRM, Fontconfig and its font-library dependencies remain host-provided.
 
 Use Ubuntu 24.04 for production AppImage packaging. Current Arch GDK Pixbuf 2.44
 removes loader paths expected by the upstream GTK packaging plugin, so an Arch

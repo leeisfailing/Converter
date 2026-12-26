@@ -31,7 +31,7 @@ The UI talks to Rust through Tauri commands (`rust/src-tauri/src/commands/`). Ru
   never be committed)
 
 **Platform**: Windows x64 (installer/portable builds) and Linux glibc
-(x86_64 AppImage releases; aarch64 source builds). CI runs on Node.js 24, Python 3.12,
+(x86_64 AppImage releases; aarch64 source builds). CI runs on Node.js 24 and
 stable Rust.
 
 ## Repository Structure
@@ -55,8 +55,7 @@ Converter/
 ```
 
 Generated/ignored: `node_modules/`, `rust/src-tauri/target/`,
-`rust/src-tauri/bin/linux/`, `rust/src-tauri/bin/python/`, `.runtime-downloads/`, `__pycache__/`,
-`.token-savior-cache.json` (MCP token-savior search cache; regenerates
+`rust/src-tauri/bin/linux/`, `.token-savior-cache.json` (MCP token-savior search cache; regenerates
 on demand — never edit or commit it).
 Never edit files under those paths; regenerate them with the setup scripts.
 
@@ -109,8 +108,8 @@ On Node.js 26+, jsdom tests may fail with an unavailable `localStorage`:
 `NODE_OPTIONS=--no-experimental-webstorage npm test`.
 
 There is **no** Playwright/E2E harness and **no** root-level integration test
-command. Integration coverage lives in `PyEngine/tests/test_integration.py`,
-`rust/tests/*.test.tsx`, and `rust/src-tauri/tests/`.
+command. Integration coverage lives in `rust/tests/*.test.tsx`, and
+`rust/src-tauri/tests/`.
 
 ### What CI runs (mirror this before declaring work done)
 
@@ -153,17 +152,15 @@ Derived from the existing code — match it rather than introducing a new style.
   `validate_url`, ...) — call it at every new command boundary. Named constants
   for limits (`MAX_PATH_LENGTH`, `MAX_URL_LENGTH`). No `unwrap()` on
   user-supplied input.
-- **Python**: module docstrings, type hints on public functions, module-level
-  constants for limits, `ValueError` with a descriptive f-string for bad input.
-  Validation helpers live in `PyEngine/core/security.py` — reuse them.
 - **Explicit error handling everywhere.** Never swallow a failure; surface a
   message the UI can show and log it through the existing debug console path.
 - **Validate all external input.** URLs, paths, file names, and sizes cross a
-  process boundary (UI → Rust → Python). Every boundary validates.
-- **Minimal duplication.** Check `rust/src/lib/` and `PyEngine/core/` for an
+  process boundary (UI → Rust). Every boundary validates.
+- **Minimal duplication.** Check `rust/src/lib/` for an
   existing helper before writing a new one.
-- **C++ is no longer in use.** The `cpp_engine/` directory was removed; all
-  media processing now uses Python via `PyEngine`.
+- **C++ and Python are no longer in use.** The `cpp_engine/` and `PyEngine/`
+  directories were removed; all media processing now uses native Rust via
+  FFmpeg sidecars.
 - **No unnecessary abstraction.** No speculative interfaces, no premature
   factories, no new dependencies without a stated need.
 - **Formatting**: match the surrounding file (2-space indent, double quotes in
@@ -182,7 +179,7 @@ already available; reuse them.
 | --- | --- |
 | `orchestrator` | Team lead: reads the request, plans, delegates, sequences, reports |
 | `frontend-engineer` | `rust/src/**`, `rust/tests/**`, frontend config |
-| `backend-engineer` | `rust/src-tauri/src/**`, `PyEngine/**` |
+| `backend-engineer` | `rust/src-tauri/src/**` |
 | `database-engineer` | Persistence/data layer: settings, caches, models, config, migrations |
 | `devops-engineer` | `.github/`, `scripts/`, `rust/scripts/`, Tauri build config |
 | `qa-engineer` | Test suites and test-only files; runs the real test commands |
@@ -197,7 +194,7 @@ already available; reuse them.
 | Final code review | `code-reviewer` (read-only, blocks on Critical/High) |
 | Test-first implementation | `tdd-guide` |
 | E2E (when a harness exists) | `e2e-runner` |
-| Language review | `rust-reviewer`, `python-reviewer` |
+| Language review | `rust-reviewer` |
 | Build/type errors | `build-error-resolver`, `rust-build-resolver` |
 | Docs | `doc-updater`, `refactor-cleaner`, `explore`, `general` |
 

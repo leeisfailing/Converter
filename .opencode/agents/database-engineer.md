@@ -12,8 +12,7 @@ There is no networked database today. State is persisted to disk:
 - `rust/src-tauri/src/settings.rs` — user settings (GPU, theme, output folder)
 - `rust/src-tauri/src/persistent_cache.rs` / `cache.rs` — durable caches
 - `rust/src-tauri/src/models.rs` — shared data models crossing the IPC boundary
-- `PyEngine/core/config.py` — engine-side configuration
-- `PyEngine/core/model_manager.py` — AI model inventory and on-disk model files
+- `rust/src-tauri/src/enhance.rs` — ONNX model manager and cache
 
 A real store (SQLite or otherwise) may be introduced later; if it is, own the
 schema, indexes, and migrations.
@@ -48,7 +47,6 @@ build/CI (devops-engineer). Coordinate rather than reaching into their files.
 
 ```bash
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
-python3 run_tests.py
 cd rust && npm run typecheck    # if a shared model/type changed
 ```
 

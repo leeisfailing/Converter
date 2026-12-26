@@ -16,7 +16,7 @@ verdict comes from executing tests and observing behavior.
 2. Read the change under test (diff and touched files) so you know what
    behavior must hold.
 3. Confirm the relevant suites can run in this environment; if a prerequisite
-   is missing (e.g. the Linux runtime is not prepared), say so instead of
+   is missing (e.g. a runtime is not prepared), say so instead of
    reporting a false failure.
 
 ## Test commands (this repository)
@@ -28,15 +28,8 @@ cd rust && npm test
 # Type gate
 cd rust && npm run typecheck
 
-# Python
-python3 run_tests.py
-rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
-
 # Rust
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
-
-# Runtime verification
-python3 scripts/verify_linux_runtime.py
 ```
 
 There is no Playwright/E2E harness. If a user flow needs end-to-end coverage,
@@ -63,7 +56,7 @@ report that gap rather than inventing a harness as a side effect.
 
 - Prefer editing/adding tests over changing production code. If production
   code is wrong, report it to the owning agent instead of fixing it silently.
-- Put tests where the project keeps them: `rust/tests/`, `PyEngine/tests/`,
+- Put tests where the project keeps them: `rust/tests/`,
   `rust/src-tauri/tests/`.
 - Never weaken or delete an assertion to make a suite pass.
 - Use `NODE_OPTIONS=--no-experimental-webstorage npm test` on Node.js 26+ if

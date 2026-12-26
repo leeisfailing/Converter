@@ -1,6 +1,6 @@
 # Engine Contract
 
-This document defines the strict interface between the Tauri shell (Rust) and the media engines (Python/C++). Any change to this contract requires a coordinated update across the UI, Shell, and Engines.
+This document defines the strict interface between the Tauri shell (Rust) and the media engines (FFmpeg). Any change to this contract requires a coordinated update across the UI, Shell, and Engines.
 
 ---
 
@@ -13,16 +13,12 @@ All commands are called via `invoke` from the frontend. Arguments are serialized
 | Command | Arguments | Return Type | Description |
 | :--- | :--- | :--- | :--- |
 | `get_concurrency` | `()` | `ConcurrencySnapshot` | Returns current job counts and limits. |
-| `start_convert` | `id`, `input`, `output`, `format`, `devMode`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Legacy: Starts conversion via Python or C++ sidecar. |
-| `start_convert_native` | `id`, `input`, `output`, `format`, `devMode`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Native Rust: Starts conversion via direct ffmpeg. |
-| `start_download` | `id`, `url`, `outputDir`, `formatType`, `writeSubtitles?`, `writeThumbnail?`, `useBrowserCookies?` | `Result<void, string>` | Legacy: Starts download via yt-dlp. |
-| `start_transcoder` | `id`, `input`, `output`, `quality`, `targetBytes?`, `fileType`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Legacy: Starts quality-based transcoding. |
-| `start_transcoder_native` | `id`, `input`, `output`, `quality`, `targetBytes?`, `fileType`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Native: Starts transcoding with direct ffmpeg (fallbacks to legacy for target-bytes reduction). |
-| `start_upscale` | `id`, `input`, `output`, `target`, `fileType`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Legacy or Native: Starts upscaling via Real-ESRGAN + ffmpeg. |
-| `start_enhance` | `id`, `input`, `output`, `fileType`, `model`, `tileSize`, `useGpu`, `selectedGpu?` | `Result<void, string>` | Legacy: Starts AI enhancement via Python Real-ESRGAN. |
+| `start_convert` | `id`, `input`, `output`, `format`, `devMode`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Starts conversion via FFmpeg. |
+| `start_download` | `id`, `url`, `outputDir`, `formatType`, `writeSubtitles?`, `writeThumbnail?`, `useBrowserCookies?` | `Result<void, string>` | Starts download via yt-dlp (ytdown). |
+| `start_transcoder` | `id`, `input`, `output`, `quality`, `targetBytes?`, `fileType`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Starts quality-based transcoding with FFmpeg. |
+| `start_upscale` | `id`, `input`, `output`, `target`, `fileType`, `useGpu`, `preferredEncoder`, `selectedGpu?` | `Result<void, string>` | Starts upscaling via FFmpeg. |
 | `cancel_operation` | `()` | `Result<void, string>` | Cancels the oldest active operation. |
 | `cancel_operation_by_id` | `id` | `Result<void, string>` | Cancels a specific operation by ID. |
-| `cancel_cpp_operation` | `()` | `Result<void, string>` | Cancels the oldest C++ operation (upscale/convert). |
 
 ### Detection & Info
 
@@ -198,14 +194,14 @@ All events include an `id` field matching the job ID.
 | :--- | :--- | :--- |
 | `{prefix}-progress` | `{ id: string, percent: number }` | Periodic progress during active operations. |
 | `{prefix}-finished` | `{ id: string, ok: boolean, message: string, file_path: string }` | Emitted when a job terminates. |
-| `download-status` | `{ id: string, percent: number, speed: number, eta: number, is_live: boolean, status: string }` | Download-specific detailed status (Python engine only). |
+| `download-status` | `{ id: string, percent: number, speed: number, eta: number, is_live: boolean, status: string }` | Download-specific detailed status. |
 
 **Prefix values by operation:**
 - `convert` — `start_convert*` and format conversion
 - `download` — `start_download`
 - `transcoder` — `start_transcoder*` / reduction
 - `upscale` — `start_upscale*`
-- `enhance` — `start_enhance*`
+- `enhance` — Reserved for future use (dropped)
 
 ---
 
@@ -243,24 +239,21 @@ Input validation is performed at the Tauri command boundary.
 
 ## 6. Ambiguities & Known Gaps (Phase 0)
 
-1. **CacheStats Mismatch**: The TypeScript interface `CacheStats` uses `camelCase` (`gpuHits`, `gpuMisses`, `gpuEntries`), but the Rust `cache.rs` struct uses snake_case (`gpu_hits`, `gpu_misses`, `gpu_entries`). JSON serialization via serde's `#[serde(rename_all = "camelCase")]` handles the frontend ↔ Rust translation. The Python engine uses different keys (`total_entries`, `file_hits`, etc.) under `PersistentCacheStats`.
+1. **CacheStats Mismatch**: The TypeScript interface `CacheStats` uses `camelCase` (`gpuHits`, `gpuMisses`, `gpuEntries`), but the Rust `cache.rs` struct uses snake_case (`gpu_hits`, `gpu_misses`, `gpu_entries`). JSON serialization via serde's `#[serde(rename_all = "camelCase")]` handles the frontend ↔ Rust translation. The Rust engine uses different keys (`total_entries`, `file_hits`, etc.) under `PersistentCacheStats`.
 
-2. **Native Event Gaps**: The native `media_engine.rs::run_ffmpeg` emits only `{prefix}-progress` and `{prefix}-finished` events. There is no dedicated `status` event for conversion phase changes (e.g., "Analyzing", "Encoding"). The legacy Python engine provides `download_status` event for detailed download progress.
+2. **Native Event Gaps**: The native `media_engine.rs::run_ffmpeg` emits only `{prefix}-progress` and `{prefix}-finished` events. There is no dedicated `status` event for conversion phase changes (e.g., "Analyzing", "Encoding").
 
 3. **GPU Selection Discrepancy**: 
-   - `startConvert` (legacy) omits `selectedGpu` from its TypeScript interface but passes it through to the engine.
-   - `startConvertNative` includes `selectedGpu` as an optional parameter.
-   - `start_transcoder` legacy passes `selectedGpu` as optional but `start_transcoder_native` also passes it to the engine for GPU transcoding.
+   - `startConvert` includes `selectedGpu` as an optional parameter passed through to the engine.
+   - `start_transcoder` passes `selectedGpu` as optional to the engine for GPU transcoding.
 
-4. **Target-Size Reduction**: `start_transcoder_native` with `target_bytes` falls back to the legacy Python engine (see `media_engine.rs` line 916-917). The Rust native engine does not implement target-size estimation.
-
-5. **Model Names**: Enhancement uses hardcoded model strings: `"realesrgan-x4plus"`, `"realesrgan-x2plus"`, `"realesr-general-x4v3"`.
+4. **Target-Size Reduction**: `start_transcoder` with `target_bytes` does not implement target-size estimation in the native Rust engine.
 
 ---
 
 ## 7. File Format Support
 
-### Input formats (convert/enhance/upscale detection)
+### Input formats (convert/upscale detection)
 - Video: `mp4`, `mkv`, `mov`, `avi`, `webm`, `flv`, `wmv`, `m4v`, `3gp`, `mpg`, `mpeg`, `vob`, `mts`, `mxf`, `ts`, `m2ts`, `mjpeg`, `gif`, `avi`, `avif`, `webp`
 - Audio: `mp3`, `aac`, `m4a`, `wav`, `flac`, `ogg`, `opus`, `wma`
 - Image: `jpg`, `jpeg`, `png`, `webp`, `bmp`, `tiff`, `tif`, `gif`

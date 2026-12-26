@@ -1,8 +1,8 @@
 # Converter
 
 A desktop workspace for downloading, converting, compressing, upscaling, and
-AI-enhancing video, audio, and images. Built with Tauri 2, React, Rust, Python,
-FFmpeg, yt-dlp, and ONNX Runtime.
+AI-enhancing video, audio, and images. Built with Tauri 2, React, Rust, FFmpeg,
+yt-dlp, and ONNX Runtime.
 
 Download packages from this repository’s **Releases** tab and report bugs through
 **Issues**. [Linux release setup](docs/releases.md) ·
@@ -107,68 +107,10 @@ separate key from Windows. The first release using this key requires manual
 installation; future Linux updates must retain the same key. Linux releases use `linux-v<version>` tags and never
 change the repository's Windows `latest.json` or latest-release pointer.
 
-## Develop from source
+### Develop from source
 
-Use **Node.js 24**, current stable Rust/Cargo, Python 3.11+, and CMake 3.20+.
+Use **Node.js 24**, current stable Rust/Cargo, and FFmpeg.
 All npm commands run in `rust/`; there is no root `package.json`.
-
-```bash
-git clone https://github.com/OWNER/REPO.git Converter
-cd Converter
-```
-
-### Linux prerequisites
-
-Ubuntu 24.04:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential cmake \
-  curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
-  librsvg2-dev patchelf ffmpeg pciutils libfuse2t64 libcrypt1
-```
-
-Arch Linux:
-
-```bash
-sudo pacman -S --needed webkit2gtk-4.1 base-devel cmake curl wget file \
-  openssl libappindicator-gtk3 librsvg xdotool patchelf ffmpeg pciutils fuse2 libxcrypt-compat
-```
-
-Install Node.js and stable Rust separately. Other distributions need equivalent
-packages and glibc; this runtime setup does not target musl.
-
-```bash
-cd rust
-npm ci --include=optional
-npm run setup:linux
-npm run tauri dev
-```
-
-Linux's Tauri hooks also run setup before development and builds. Setup
-prepares SHA-256-verified private Python, Python packages, FFmpeg/FFprobe
-sidecars. First setup needs network access; subsequent runs
-reuse prepared files and incremental builds. System Python is not modified.
-Optional VapourSynth must come from the Linux distribution.
-
-### Windows prerequisites
-
-Install Node.js, Python, CMake, stable Rust with the MSVC toolchain, and Visual
-Studio C++ build tools. See
-[Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/).
-
-In PowerShell, from the project root:
-
-```powershell
-python scripts/bundle_runtime.py
-cd rust
-npm ci --include=optional
-npm run tauri dev
-```
-
-Setup assembles private Python and pinned runtime tools. Packaged users do not
-need Python installed separately. Windows packages are built on Windows with
-MSVC; this project does not cross-build its installer from Linux.
 
 ### Frontend preview
 
@@ -285,26 +227,14 @@ npm run release:check -- --linux-only
 node --test scripts/*.test.mjs
 ```
 
-Linux engines, from the project root after setup:
+Rust backend tests:
 
 ```bash
-python3 scripts/verify_linux_runtime.py
-rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
 ```
 
-`python3 run_tests.py` uses system Python and needs its Python dependencies
-installed. The private-runtime command above matches Linux CI. Runtime
-verification checks detached engines, tool lookup, conversion, and reduction.
-Releases also verify the extracted AppImage runtime.
-
-Windows runtime checks, from the project root:
-
-```powershell
-python scripts/verify_bundled_runtime.py
-rust/src-tauri/bin/python/python.exe -B -c "import runpy, sys; sys.path.insert(0, '.'); sys.argv = ['unittest', 'discover', '-s', 'PyEngine/tests', '-v']; runpy.run_module('unittest', run_name='__main__')"
-cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
-```
+Releases also verify the extracted AppImage runtime with
+`node rust/scripts/verify-appimage.mjs`.
 
 ## Troubleshooting
 
@@ -335,13 +265,12 @@ issue; saving does not submit it automatically.
 ## Architecture
 
 ```text
-React UI → Tauri Rust commands -> Python engine → FFmpeg
+React UI → Tauri Rust commands → FFmpeg (via tokio::process)
 ```
 
 Rust validates requests, orchestrates processes, and manages settings/caches.
-Python handles downloads, conversion, reduction, upscaling, and ONNX
-enhancement through JSON-lines IPC. React manages job state, progress, settings,
-and updates.
+FFmpeg sidecars handle downloads (yt-dlp), conversion, reduction, and upscaling.
+React manages job state, progress, settings, and updates.
 
 ```text
 Converter/
@@ -349,8 +278,6 @@ Converter/
 ├── rust/tests/                Frontend regression tests
 ├── rust/src-tauri/            Rust shell and Tauri configuration
 ├── rust/scripts/              Packaging, signing, and release utilities
-├── PyEngine/                  Python engine and tests
-├── scripts/                   Runtime setup and verification
 ├── docs/releases.md           Linux release and updater setup
 └── .github/workflows/         Platform checks and release automation
 ```

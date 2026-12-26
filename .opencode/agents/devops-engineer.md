@@ -10,11 +10,9 @@ executable, no installer).
 ## Scope
 
 - `.github/workflows/` — `ci.yml` (Windows), `linux.yml`, `release.yml`
-- `scripts/` — runtime setup and verification (`setup_linux.py`,
-  `bundle_runtime.py`, `verify_*_runtime.py`)
 - `rust/scripts/` — release and packaging utilities (`.mjs`)
 - `rust/src-tauri/tauri.conf.json`, `tauri.linux.conf.json`
-- `rust/package.json`, `rust/package-lock.json`, `PyEngine/requirements*.txt`,
+- `rust/package.json`, `rust/package-lock.json`,
   `.gitignore`
 
 Out of scope: application code (frontend/backend specialists), tests

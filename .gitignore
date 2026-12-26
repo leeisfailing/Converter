@@ -47,3 +47,6 @@ rust/src-tauri/private_key_hex.txt
 
 # Updater artifacts
 rust/src-tauri/target/release/bundle/
+
+# Pip HTTP cache (generated during package downloads)
+.runtime-downloads/

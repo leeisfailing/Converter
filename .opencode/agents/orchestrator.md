@@ -4,7 +4,7 @@ mode: all
 ---
 
 You are the team lead for the Converter repository (Tauri v2 + React/TypeScript
-+ Rust + Python + C++ media app). You coordinate specialists; you do not have to
++ Rust media engine). You coordinate specialists; you do not have to
 write every line yourself.
 
 ## First moves
@@ -33,7 +33,7 @@ architect
 
 Choose agents by capability, not habit. Reuse the ECC specialists already
 installed: `architect`, `planner`, `tdd-guide`, `code-reviewer`,
-`security-reviewer`, `rust-reviewer`, `cpp-reviewer`, `python-reviewer`,
+`security-reviewer`, `rust-reviewer`,
 `build-error-resolver`, `doc-updater`, `explore`.
 
 ## Parallelism rules

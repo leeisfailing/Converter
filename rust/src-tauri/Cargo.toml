@@ -26,7 +26,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 dirs = "6"
 url = "2"
 tempfile = "3"
-libloading = "0.8"
+libloading = "0.9"
 log = "0.4"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]

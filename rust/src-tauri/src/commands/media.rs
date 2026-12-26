@@ -22,7 +22,7 @@ pub async fn start_convert(
     input: String,
     output: String,
     format: String,
-    dev_mode: bool,
+    _dev_mode: bool,
     use_gpu: bool,
     preferred_encoder: String,
     selected_gpu: Option<String>,
@@ -44,9 +44,9 @@ pub async fn start_download(
     url: String,
     format_type: String,
     output_dir: String,
-    write_subtitles: Option<bool>,
-    write_thumbnail: Option<bool>,
-    use_browser_cookies: Option<bool>,
+    _write_subtitles: Option<bool>,
+    _write_thumbnail: Option<bool>,
+    _use_browser_cookies: Option<bool>,
 ) -> Result<(), String> {
     validation::validate_url(&url)?;
     validation::validate_string(&format_type, "format_type", 64)?;
@@ -94,9 +94,9 @@ pub async fn start_upscale(
     output: String,
     target: String,
     file_type: String,
-    use_gpu: bool,
-    preferred_encoder: String,
-    selected_gpu: Option<String>,
+    _use_gpu: bool,
+    _preferred_encoder: String,
+    _selected_gpu: Option<String>,
 ) -> Result<(), String> {
     validation::validate_file_exists(&input, "input")?;
     validation::validate_output_path(&output, "output")?;
@@ -107,7 +107,7 @@ pub async fn start_upscale(
         return Err("file_type must be one of: video, photo".to_string());
     }
 
-    media_engine::run_upscale(app, id, input, output, target).await
+    media_engine::run_upscale(app, id, input, output, target, file_type).await
 }
 
 #[tauri::command]
@@ -119,7 +119,7 @@ pub async fn start_enhance(
     file_type: String,
     model: String,
     tile_size: u32,
-    use_gpu: bool,
+    _use_gpu: bool,
     selected_gpu: Option<String>,
 ) -> Result<(), String> {
     validation::validate_file_exists(&input, "input")?;

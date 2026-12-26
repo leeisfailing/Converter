@@ -60,7 +60,7 @@ impl From<media_engine::GpuInfo> for GpuInfo {
 }
 
 #[tauri::command]
-pub async fn detect_file(app: AppHandle, path: String, dev_mode: bool) -> Result<DetectFileResponse, String> {
+pub async fn detect_file(_app: AppHandle, path: String, dev_mode: bool) -> Result<DetectFileResponse, String> {
     validation::validate_file_exists(&path, "path")?;
 
     let cache_key = detection_cache_key(&path, dev_mode);

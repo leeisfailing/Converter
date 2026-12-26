@@ -23,6 +23,70 @@ pub fn is_tiktok_url(url: &str) -> bool {
     false
 }
 
+/// Generate a user-friendly label for a download format.
+/// Converts technical format info (itags, containers, resolutions) into
+/// human-readable descriptions like "1080p MP4" or "192kbps M4A".
+pub fn format_label(f: &ytdown::types::Format) -> String {
+    let video = &f.video;
+    let audio = &f.audio;
+    let container = &f.container;
+    let bitrate = f.bitrate;
+
+    // Determine resolution label for video formats
+    let resolution_label = video.as_ref().and_then(|v| v.height).unwrap_or(0);
+    let height_str: Option<&'static str> = match resolution_label {
+        1440 => Some("1440p"),
+        1080 => Some("1080p"),
+        720 => Some("720p"),
+        480 => Some("480p"),
+        360 => Some("360p"),
+        240 => Some("240p"),
+        144 => Some("144p"),
+        h if h > 1080 => return format!("{}p", h),
+        _ => None,
+    };
+
+    // Audio-only formats: show bitrate and codec
+    if video.is_none() && audio.is_some() {
+        let audio_ref = audio.as_ref().unwrap();
+        let bitrate_kbps = bitrate.map(|b| (b as f64 / 1000.0).round() as u32)
+            .or(audio_ref.bitrate.map(|b| (b as f64 / 1000.0).round() as u32))
+            .unwrap_or(0);
+        let codec = match audio_ref.codec.as_str() {
+            "mp4a.40.2" => "AAC",
+            "opus" => "Opus",
+            "vorbis" => "Vorbis",
+            c if c.starts_with("opus") => "Opus",
+            _ => "Audio",
+        };
+        let container_str = match container {
+            Some(ytdown::types::Container::M4a) | Some(ytdown::types::Container::Mp4) => "M4A",
+            Some(ytdown::types::Container::Weba) => "WebA",
+            Some(ytdown::types::Container::Other(s)) => s,
+            _ => "Audio",
+        };
+        if bitrate_kbps > 0 {
+            return format!("{} {}kbps {} ({})", height_str.unwrap_or("Audio"), bitrate_kbps, codec, container_str);
+        } else {
+            return format!("{} {} ({})", height_str.unwrap_or("Audio"), codec, container_str);
+        }
+    }
+
+    // Video formats (video-only or progressive)
+    if let Some(h_str) = height_str {
+        let container_str = match container {
+            Some(ytdown::types::Container::Mp4) => "MP4",
+            Some(ytdown::types::Container::WebM) => "WebM",
+            Some(ytdown::types::Container::Other(s)) => s,
+            _ => "Video",
+        };
+        return format!("{}p {}", h_str, container_str);
+    }
+
+    // Fall back to itag-only format
+    format!("Format {}", f.itag.unwrap_or(0))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GpuInfo {
     pub ok: bool,
@@ -91,7 +155,7 @@ pub async fn detect_gpu() -> Result<GpuInfo, String> {
     })
 }
 
-pub async fn detect_file_info(path: &str, dev_mode: bool) -> Result<DetectFileResponse, String> {
+pub async fn detect_file_info(path: &str, _dev_mode: bool) -> Result<DetectFileResponse, String> {
     let p = Path::new(path);
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
 
@@ -177,7 +241,7 @@ pub async fn detect_url_info(url: &str) -> Result<DetectUrlResponse, String> {
                 formats.push(UrlFormat {
                     available: Some(true),
                     filesize: f.filesize,
-                    label: format!("Format {}", f.itag.unwrap_or(0)),
+                    label: format_label(f),
                     value: f.itag.map(|i| i.to_string()).unwrap_or_else(|| "unknown".into()),
                     desc: format!("Container: {:?}, Video: {:?}", f.container, f.video.as_ref().map(|v| format!("{}x{} @ {}fps", v.width.unwrap_or(0), v.height.unwrap_or(0), v.fps.unwrap_or(0.0)))),
                     qualities: None,
@@ -204,7 +268,7 @@ pub async fn run_convert(
     id: String,
     input: String,
     output: String,
-    format: String,
+    _format: String,
     use_gpu: bool,
     preferred_encoder: String,
 ) -> Result<(), String> {
@@ -220,7 +284,7 @@ pub async fn run_convert(
     }
     cmd.arg(&output);
 
-    let progress_event = "convert-progress";
+    let _progress_event = "convert-progress";
     let finished_event = "convert-finished";
 
     let mut child = cmd.stdout(std::process::Stdio::null())
@@ -272,8 +336,8 @@ pub async fn run_download(
     let dest = PathBuf::from(&output_dir);
     std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
 
-    let progress_event = "download-progress";
-    let status_event = "download-status";
+    let _progress_event = "download-progress";
+    let _status_event = "download-status";
     let finished_event = "download-finished";
 
     if is_tiktok_url(&url) {
@@ -380,6 +444,7 @@ pub async fn run_upscale(
     input: String,
     output: String,
     target: String,
+    file_type: String,
 ) -> Result<(), String> {
     let ops = app.state::<crate::operations::Operations>();
     let operation = ops.begin(crate::operations::OpType::Upscale, id.clone()).await.map_err(|e| e.to_string())?;
@@ -394,8 +459,15 @@ pub async fn run_upscale(
     };
 
     let finished_event = "upscale-finished";
-    let scale_filter = format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2");
+    // For photos: preserve original aspect ratio (scale to fit, no cropping)
+    // For videos: fill target resolution (scale + crop if needed)
+    let scale_filter = if file_type == "photo" {
+        format!("scale={w}:{h}:force_original_aspect_ratio=decrease")
+    } else {
+        format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}")
+    };
     let status = Command::new(paths::ffmpeg())
+        .arg("-y")
         .arg("-i").arg(&input)
         .args(["-vf", &scale_filter])
         .arg(&output)

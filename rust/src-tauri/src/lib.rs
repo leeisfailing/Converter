@@ -10,14 +10,14 @@ mod engine;
 pub mod media_engine;
 pub mod operations;
 mod models;
-mod paths;
+pub mod paths;
 mod persistent_cache;
 mod plugin_system;
 mod process_output;
 mod process_pause;
-mod settings;
-mod system_specs;
-mod validation;
+pub mod settings;
+pub mod system_specs;
+pub mod validation;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

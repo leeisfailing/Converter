@@ -4,7 +4,7 @@ This release brings Converter to Linux as a portable AppImage, with signed Tauri
 
 ## What’s new
 
-- Portable x64 AppImage with bundled Python, FFmpeg/FFprobe, and the native media engine.
+- Portable x64 AppImage with native Rust media engine, FFmpeg/FFprobe, and all media processing.
 - Signed update infrastructure with signature and asset verification before the Linux channel advances.
 - Pause and resume the queue, retry failed or cancelled jobs, and retry all failed jobs.
 - Cleaner light and dark interfaces, calmer controls, and local SF Pro/system font support.
@@ -24,7 +24,7 @@ Keep the AppImage in a writable folder so the updater can replace it. This relea
 
 ## Verification
 
-Ubuntu 24.04 CI passed the frontend, Rust, Python, and C++ tests, built the signed AppImage, and exercised conversion and compression using its extracted runtime. Before publication, the AppImage signature, SHA-256 digests, and uploaded files were verified. A real installed old-to-new update has not yet been verified.
+Ubuntu 24.04 CI passed the frontend and Rust tests, built the signed AppImage, and exercised conversion and compression using its extracted runtime. Before publication, the AppImage signature, SHA-256 digests, and uploaded files were verified. A real installed old-to-new update has not yet been verified.
 
 This first release using the new Linux signing key requires manual installation.
 Back up the Linux private signing key securely; future AppImage updates must use

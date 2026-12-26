@@ -7,6 +7,7 @@ use tauri::Manager;
 mod cache;
 mod commands;
 mod engine;
+pub mod media_engine;
 pub mod operations;
 mod models;
 mod paths;
@@ -31,56 +32,30 @@ pub fn run() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
                 app.handle().plugin(tauri_plugin_process::init())?;
             }
-            // Auto-load plugins from PyEngine/plugins directory
-            if let Ok(resource_dir) = app.handle().path().resource_dir() {
-                let plugin_dir = resource_dir.join("PyEngine/plugins");
-                if plugin_dir.is_dir() {
-                    let loaded = plugin_system::PluginRegistry::global().load_dir(&plugin_dir);
-                    for info in &loaded {
-                        if info.loaded {
-                            log::info!("Loaded plugin: {} v{}", info.name, info.version);
-                        } else if let Some(err) = &info.error {
-                            log::warn!("Plugin {} failed: {}", info.name, err);
-                        }
-                    }
-                }
-            }
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // The desktop event callback is outside Tokio. Keep the window
-                // alive until its engines have been reaped and the cache flushed.
                 api.prevent_close();
                 log::info!("Window close requested — cancelling all operations");
-                // Cancel all operation flags immediately
                 if let Some(ops) = window.try_state::<operations::Operations>() {
                     ops.cancel_all();
                     log::info!("All operation flags set to cancelled");
                 }
-                // Kill any running engine processes
-                let handle = window.app_handle().clone();
                 let closing_window = window.clone();
                 tauri::async_runtime::spawn(async move {
-                    // Kill Python engine process
-                    if let Some(py_engine) = handle.try_state::<engine::PythonEngine>() {
-                        py_engine.shutdown().await;
-                    }
-                    // Flush persistent cache to disk
                     persistent_cache::PersistentCache::global().flush().await;
-                    log::info!("All engine processes killed, cache flushed");
+                    log::info!("Cache flushed");
                     let _ = closing_window.destroy();
                 });
             }
         })
-        .manage(engine::PythonEngine::default())
         .manage(operations::Operations::from_limits(&system_specs::compute_concurrency()))
         .manage(cache::AppCache::default())
         .manage(persistent_cache::PersistentCache::global().clone())
         .invoke_handler(tauri::generate_handler![
             commands::updater::get_update_distribution,
             operations::set_queue_paused,
-            // Existing commands (Python engine fallback)
             commands::detect::detect_file,
             commands::detect::detect_url,
             commands::detect::detect_gpu,
@@ -102,7 +77,6 @@ pub fn run() {
             system_specs::check_upscale,
             persistent_cache::get_persistent_cache_stats,
             persistent_cache::clear_persistent_cache,
-            // C ABI plugin system
             plugin_system::plugin_list,
             plugin_system::plugin_load,
             plugin_system::plugin_unload,

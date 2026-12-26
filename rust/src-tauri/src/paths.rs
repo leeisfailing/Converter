@@ -32,8 +32,9 @@ fn sidecar_filename(name: &str) -> Option<String> {
         else { return None };
     let platform = if cfg!(target_os = "windows") {
         if cfg!(target_env = "gnu") { "pc-windows-gnu" } else { "pc-windows-msvc" }
-    } else if cfg!(target_os = "macos") { "apple-darwin" }
-    else if cfg!(target_os = "linux") {
+    } else if cfg!(target_os = "macos") {
+        "apple-darwin"
+    } else if cfg!(target_os = "linux") {
         if cfg!(target_env = "musl") { "unknown-linux-musl" } else { "unknown-linux-gnu" }
     } else { return None };
     Some(format!("{name}-{arch}-{platform}{}", if cfg!(windows) { ".exe" } else { "" }))
@@ -47,10 +48,7 @@ fn tool_roots() -> &'static [PathBuf] {
             .and_then(|p| p.parent().map(Path::to_path_buf))
         {
             roots.push(dir.clone());
-            roots.push(dir.join("PyEngine/bin"));
-            roots.push(dir.join("resources/PyEngine/bin"));
         }
-        roots.push(project_root().join("PyEngine/bin"));
         #[cfg(target_os = "linux")]
         roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("bin/linux"));
         roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("bin"));
@@ -92,91 +90,9 @@ pub fn ffprobe() -> &'static str {
     PATH.get_or_init(|| resolve("ffprobe"))
 }
 
-pub fn vspipe() -> &'static str {
-    static PATH: OnceLock<String> = OnceLock::new();
-    PATH.get_or_init(|| {
-        // The wheel's vspipe/vsscript pair locates its embedded Python without
-        // consulting the registry. Prefer it over older standalone sidecars.
-        tool_roots().iter()
-            .map(|root| root.join("python/Lib/site-packages/vapoursynth").join(executable("vspipe").as_ref()))
-            .find(|path| path.is_file())
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_else(|| resolve("vspipe"))
-    })
-}
-
-pub fn vapoursynth_plugins() -> Option<PathBuf> {
-    tool_roots().iter().map(|root| root.join("plugins"))
-        .find(|path| path.is_dir())
-}
-
-pub fn python() -> &'static str {
-    static PATH: OnceLock<String> = OnceLock::new();
-    PATH.get_or_init(|| {
-        if let Some(bundled) = find_bundled_python(tool_roots()) {
-            return bundled.to_string_lossy().into_owned();
-        }
-        let names: &[&str] = if cfg!(windows) { &["python", "python3", "py"] } else { &["python3", "python"] };
-        names.iter().map(|name| resolve(name)).find(|path| Path::new(path).is_file())
-            .unwrap_or_else(|| names[0].to_string())
-    })
-}
-
-fn find_bundled_python(roots: &[PathBuf]) -> Option<PathBuf> {
-    roots.iter().map(|root| {
-        #[cfg(target_os = "linux")]
-        { root.join("python/bin/python3") }
-        #[cfg(not(target_os = "linux"))]
-        { root.join("python").join(executable("python").as_ref()) }
-    })
-        .find(|path| path.is_file())
-}
-
-/// Resolve against Tauri's actual resource directory before any development or
-/// system fallback (resource_dir is not necessarily beside current_exe).
-pub fn python_in(resource_dir: &Path) -> String {
-    find_bundled_python(&[resource_dir.join("PyEngine/bin")])
-        .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_else(|| python().to_string())
-}
-
-/// Dev runs must not prefer stale resource copies in target/debug.
-pub fn engine_runtime(resource_dir: &Path, project: &Path, development: bool) -> (PathBuf, String) {
-    let source = project.join("PyEngine/__main__.py");
-    if development && source.is_file() {
-        let runtime_root = if cfg!(target_os = "linux") { "rust/src-tauri/bin/linux" } else { "rust/src-tauri/bin" };
-        let runtime = find_bundled_python(&[project.join(runtime_root)]);
-        return (source, runtime.map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_else(|| python().to_string()));
-    }
-    let bundled = resource_dir.join("PyEngine/__main__.py");
-    (if bundled.is_file() { bundled } else { source }, python_in(resource_dir))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn development_uses_source_and_private_runtime_while_release_uses_bundle() {
-        let project = tempfile::tempdir().unwrap();
-        let resources = tempfile::tempdir().unwrap();
-        let source = project.path().join("PyEngine/__main__.py");
-        let copied = resources.path().join("PyEngine/__main__.py");
-        let runtime = if cfg!(target_os = "linux") { "rust/src-tauri/bin/linux/python" } else { "rust/src-tauri/bin/python" };
-        let dev_python = project.path().join(runtime).join(if cfg!(target_os = "linux") { "bin/python3".to_string() } else { executable("python").into_owned() });
-        let bundled_python = resources.path().join("PyEngine/bin/python").join(if cfg!(target_os = "linux") { "bin/python3".to_string() } else { executable("python").into_owned() });
-        for file in [&source, &copied, &dev_python, &bundled_python] {
-            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(file, []).unwrap();
-        }
-        let (entry, runtime) = engine_runtime(resources.path(), project.path(), true);
-        assert_eq!(entry, source);
-        assert_eq!(PathBuf::from(runtime), dev_python);
-        let (entry, runtime) = engine_runtime(resources.path(), project.path(), false);
-        assert_eq!(entry, copied);
-        assert_eq!(PathBuf::from(runtime), bundled_python);
-    }
 
     #[test]
     fn resolves_installed_name_and_target_suffixed_source_name() {
@@ -199,14 +115,5 @@ mod tests {
         std::fs::write(&bundled, []).unwrap();
         std::fs::write(development.path().join(executable("ffprobe").as_ref()), []).unwrap();
         assert_eq!(find_in_roots("ffprobe", &[installed.path().into(), development.path().into()]), Some(bundled));
-    }
-
-    #[test]
-    fn python_uses_tauri_resource_directory_even_when_system_python_exists() {
-        let resources = tempfile::tempdir().unwrap();
-        let bundled = resources.path().join("PyEngine/bin/python").join(if cfg!(target_os = "linux") { "bin/python3".to_string() } else { executable("python").into_owned() });
-        std::fs::create_dir_all(bundled.parent().unwrap()).unwrap();
-        std::fs::write(&bundled, []).unwrap();
-        assert_eq!(PathBuf::from(python_in(resources.path())), bundled);
     }
 }

@@ -433,7 +433,7 @@ pub async fn plugin_load(app: tauri::AppHandle, path: String) -> Result<PluginIn
         .path()
         .resource_dir()
         .map_err(|e| format!("Cannot resolve resource directory: {e}"))?
-        .join("PyEngine/plugins");
+        .join("plugins");
     let path = resolve_plugin_path(&plugin_dir, &path)?;
     tauri::async_runtime::spawn_blocking(move || PluginRegistry::global().load(&path))
         .await.map_err(|e| e.to_string())?

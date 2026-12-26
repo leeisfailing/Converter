@@ -1,6 +1,3 @@
-__pycache__/
-*.pyc
-*.pyo
 node_modules/
 rust/src-tauri/gen/
 rust/target/
@@ -19,10 +16,8 @@ ffmpeg2pass-0.log*
 # Build artifacts
 *.exe
 *.dll
-!PyEngine/bin/*.dll
 !rust/src-tauri/bin/*.dll
 !rust/src-tauri/bin/plugins/*.dll
-!PyEngine/bin/plugins/*.dll
 *.so
 *.dylib
 
@@ -30,15 +25,6 @@ ffmpeg2pass-0.log*
 *.zip
 *.tar.gz
 *.rar
-
-# Reproducible private Python runtime (generated before CI/release builds)
-.runtime-downloads/
-rust/src-tauri/bin/python/
-
-# Linux runtime and native build (generated locally)
-cpp_engine/build-linux/
-rust/src-tauri/bin/linux/
-rust/src-tauri/bin/*-unknown-linux-gnu
 
 # OS files
 .DS_Store
@@ -61,10 +47,3 @@ rust/src-tauri/private_key_hex.txt
 
 # Updater artifacts
 rust/src-tauri/target/release/bundle/
-
-# Generated native build files may contain local machine paths
-cpp_engine/build/
-
-# Linux signing backups belong outside the checkout
-**/linux-updater.key
-**/linux-updater.key.password

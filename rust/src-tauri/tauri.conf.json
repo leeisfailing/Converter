@@ -42,17 +42,7 @@
       "bin/ffmpeg",
       "bin/ffprobe"
     ],
-    "resources": {
-      "../../PyEngine/__init__.py": "PyEngine/__init__.py",
-      "../../PyEngine/__main__.py": "PyEngine/__main__.py",
-      "../../PyEngine/core/*.py": "PyEngine/core/",
-      "../../PyEngine/handlers/*.py": "PyEngine/handlers/",
-      "../../PyEngine/workers/*.py": "PyEngine/workers/",
-      "../../PyEngine/formats/*.py": "PyEngine/formats/",
-      "../../PyEngine/bin/*": "PyEngine/bin/",
-      "bin/python/": "PyEngine/bin/python/",
-      "bin/plugins/": "PyEngine/bin/plugins/"
-    }
+    "resources": {}
   },
   "plugins": {
     "updater": {

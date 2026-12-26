@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
-    "beforeDevCommand": "npm run setup:linux && npm run dev",
-    "beforeBuildCommand": "npm run setup:linux && npm run build"
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "windows": [
@@ -37,12 +37,7 @@
       "bin/converter-ffmpeg",
       "bin/converter-ffprobe"
     ],
-    "resources": {
-      "../../PyEngine/bin/*": null,
-      "bin/python/": null,
-      "bin/plugins/": null,
-      "bin/linux/python/": "PyEngine/bin/python/"
-    },
+    "resources": {},
     "linux": {
       "appimage": {
         "bundleMediaFramework": true

@@ -5,25 +5,24 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isHostDisplayLibrary, pruneHostDisplayLibraries, finalizeAppImage } from './appimage-host-libraries.mjs';
 
-test('canonical display libraries are excluded without matching hashed Python dependencies', () => {
+test('canonical display libraries are excluded without matching hashed dependencies', () => {
   for (const name of ['libfontconfig.so.1', 'libgbm.so.1.0.0', 'libdrm.so.2', 'libfreetype.so.6', 'libexpat.so.1', 'libz.so.1', 'libbrotlidec.so.1']) assert.equal(isHostDisplayLibrary(name), true, name);
   for (const name of ['libdrm-b0291a67.so.2.4.0', 'libpng16-529cb57a.so.16.58.0', 'libharfbuzz.so.0', 'libglib-2.0.so.0', 'libwebkit2gtk-4.1.so.0', 'libavcodec.so.60']) assert.equal(isHostDisplayLibrary(name), false, name);
 });
 
-test('pruning covers global multiarch libraries and symlinks while preserving private runtime', () => {
+test('pruning covers global multiarch libraries while preserving Converter directory', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'appimage-prune-test-'));
   try {
-    const privateDir = path.join(root, 'usr/lib/Converter/PyEngine/bin/python/lib');
-    mkdirSync(privateDir, { recursive: true });
+    mkdirSync(path.join(root, 'usr/lib/Converter'), { recursive: true });
     mkdirSync(path.join(root, 'usr/lib/x86_64-linux-gnu'));
     writeFileSync(path.join(root, 'usr/lib/libfontconfig.so.1'), 'old');
     symlinkSync('libfontconfig.so.1', path.join(root, 'usr/lib/libfontconfig.so'));
     writeFileSync(path.join(root, 'usr/lib/x86_64-linux-gnu/libgbm.so.1'), 'old');
     writeFileSync(path.join(root, 'usr/lib/libdrm-hashed.so.2'), 'vendor');
-    writeFileSync(path.join(privateDir, 'libz.so.1'), 'private');
+    writeFileSync(path.join(root, 'usr/lib/Converter/libz.so.1'), 'private');
     assert.equal(pruneHostDisplayLibraries(root).length, 3);
     assert.equal(existsSync(path.join(root, 'usr/lib/libfontconfig.so.1')), false);
-    assert.equal(readFileSync(path.join(privateDir, 'libz.so.1'), 'utf8'), 'private');
+    assert.equal(readFileSync(path.join(root, 'usr/lib/Converter/libz.so.1'), 'utf8'), 'private');
     assert.equal(readFileSync(path.join(root, 'usr/lib/libdrm-hashed.so.2'), 'utf8'), 'vendor');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -381,8 +381,9 @@ mod tests {
     fn registering_while_paused_stops_child_and_drop_resumes_it() {
         let registry = Arc::new(PauseRegistry::default());
         registry.set_paused(true).unwrap();
-        let mut child = std::process::Command::new(crate::paths::python())
-            .args(["-c", "import time; time.sleep(30)"])
+        let ffmpeg = crate::paths::ffmpeg().to_string();
+        let mut child = std::process::Command::new(&ffmpeg)
+            .args(["-f", "lavfi", "-i", "color=c=black:s=320x240:d=30", "-f", "null", "-"])
             .process_group(0)
             .spawn()
             .unwrap();

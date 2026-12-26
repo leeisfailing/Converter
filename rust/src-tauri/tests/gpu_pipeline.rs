@@ -6,14 +6,14 @@ use std::{
 };
 
 fn tool(name: &str) -> PathBuf {
-    // Test the pinned Windows x64 sidecars assembled by bundle_runtime.py.
-    // PyEngine/bin may contain different developer binaries and is absent in CI.
+    // Test the pinned Windows x64 sidecars assembled during build.
+    // Some developer tools may be absent in CI.
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("bin")
         .join(format!("{name}-x86_64-pc-windows-msvc.exe"));
     assert!(
         path.is_file(),
-        "Bundled tool missing: {}. Run python scripts/bundle_runtime.py first.",
+        "Bundled tool missing: {}. Run npm run build:installer first.",
         path.display()
     );
     path

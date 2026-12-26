@@ -7,13 +7,13 @@ import { buildPortable } from './build-portable.mjs';
 
 function fixture() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'converter-portable-'));
-  for (const file of ['src-tauri/target/release/converter.exe', 'src-tauri/engine/main.py', 'dist/Converter-portable.zip']) {
+  for (const file of ['src-tauri/target/release/converter.exe']) {
     const name = path.join(root, file);
     mkdirSync(path.dirname(name), { recursive: true });
     writeFileSync(name, file);
   }
   writeFileSync(path.join(root, 'src-tauri/tauri.conf.json'), JSON.stringify({ version: '4.0.10', bundle: {
-    resources: { 'engine/main.py': 'PyEngine/main.py' }, externalBin: [],
+    resources: {}, externalBin: [],
   } }));
   return root;
 }
@@ -27,12 +27,11 @@ function withFixture(run) {
   }
 }
 
-test('portable ZIP packages executable/resources and publishes archive only after success', () => withFixture(root => {
+test('portable ZIP packages executable and publishes archive only after success', () => withFixture(root => {
   const zip = buildPortable(root, (command, args) => {
     assert.equal(command, 'tar');
     assert.equal(existsSync(path.join(root, 'dist/Converter-portable.zip')), false);
     assert.match(readFileSync(path.join(root, 'dist/portable/converter.exe'), 'utf8'), /converter.exe/);
-    assert.match(readFileSync(path.join(root, 'dist/portable/PyEngine/main.py'), 'utf8'), /main.py/);
     assert.deepEqual(JSON.parse(readFileSync(path.join(root, 'dist/portable/converter-portable.json'), 'utf8')), { version: '4.0.10', distribution: 'portable' });
     writeFileSync(args[2], Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(32)]));
   });

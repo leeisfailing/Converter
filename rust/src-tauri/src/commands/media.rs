@@ -1,6 +1,5 @@
-use crate::{engine, validation};
-use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use crate::{media_engine, validation};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[tauri::command]
 pub async fn get_concurrency(app: AppHandle) -> Result<crate::operations::ConcurrencySnapshot, String> {
@@ -8,79 +7,12 @@ pub async fn get_concurrency(app: AppHandle) -> Result<crate::operations::Concur
     Ok(ops.snapshot())
 }
 
-// Sidecars use use_gpu for automatic selection and preferred_encoder for
-// explicit hardware selection. Translate the UI choice at this boundary.
 pub(crate) fn sidecar_encoder_selection(use_gpu: bool, preferred: String, selected: &str) -> (bool, String) {
     if use_gpu && !selected.is_empty() {
         (false, selected.to_owned())
     } else {
         (use_gpu, preferred)
     }
-}
-
-#[derive(Serialize)]
-struct ConvertRequest<'a> {
-    id: &'a str,
-    cmd: &'static str,
-    input: &'a str,
-    output: &'a str,
-    format: &'a str,
-    dev_mode: bool,
-    use_gpu: bool,
-    preferred_encoder: String,
-    selected_gpu: &'a str,
-}
-
-#[derive(Serialize)]
-struct DownloadRequest<'a> {
-    id: &'a str,
-    cmd: &'static str,
-    url: &'a str,
-    format_type: &'a str,
-    output_dir: &'a str,
-    write_subtitles: bool,
-    write_thumbnail: bool,
-    use_browser_cookies: bool,
-}
-
-#[derive(Serialize)]
-struct TranscoderRequest<'a> {
-    id: &'a str,
-    cmd: &'static str,
-    input: &'a str,
-    output: &'a str,
-    quality: u8,
-    target_bytes: Option<u64>,
-    file_type: &'a str,
-    use_gpu: bool,
-    preferred_encoder: String,
-    selected_gpu: &'a str,
-}
-
-#[derive(Serialize)]
-struct UpscaleRequest<'a> {
-    id: &'a str,
-    cmd: &'static str,
-    input: &'a str,
-    output: &'a str,
-    target: &'a str,
-    file_type: &'a str,
-    use_gpu: bool,
-    preferred_encoder: String,
-    selected_gpu: &'a str,
-}
-
-#[derive(Serialize)]
-struct EnhanceRequest<'a> {
-    id: &'a str,
-    cmd: &'static str,
-    input: &'a str,
-    output: &'a str,
-    file_type: &'a str,
-    model: &'a str,
-    tile_size: u32,
-    use_gpu: bool,
-    selected_gpu: Option<&'a str>,
 }
 
 #[tauri::command]
@@ -102,19 +34,7 @@ pub async fn start_convert(
     let gpu_str = selected_gpu.unwrap_or_default();
     let (use_gpu, preferred_encoder) = sidecar_encoder_selection(use_gpu, preferred_encoder, &gpu_str);
 
-    let req = ConvertRequest {
-        id: &id,
-        cmd: "start_convert",
-        input: &input,
-        output: &output,
-        format: &format,
-        dev_mode,
-        use_gpu,
-        preferred_encoder,
-        selected_gpu: &gpu_str,
-    };
-    let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    engine::run_interactive_command(app, cmd_json, "convert", id).await
+    media_engine::run_convert(app, id, input, output, format, use_gpu, preferred_encoder).await
 }
 
 #[tauri::command]
@@ -132,18 +52,7 @@ pub async fn start_download(
     validation::validate_string(&format_type, "format_type", 64)?;
     validation::validate_output_dir(&output_dir)?;
 
-    let req = DownloadRequest {
-        id: &id,
-        cmd: "start_download",
-        url: &url,
-        format_type: &format_type,
-        output_dir: &output_dir,
-        write_subtitles: write_subtitles.unwrap_or(false),
-        write_thumbnail: write_thumbnail.unwrap_or(false),
-        use_browser_cookies: use_browser_cookies.unwrap_or(false),
-    };
-    let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    engine::run_interactive_command(app, cmd_json, "download", id).await
+    media_engine::run_download(app, id, url, format_type, output_dir).await
 }
 
 #[tauri::command]
@@ -174,20 +83,7 @@ pub async fn start_transcoder(
     let gpu_str = selected_gpu.unwrap_or_default();
     let (use_gpu, preferred_encoder) = sidecar_encoder_selection(use_gpu, preferred_encoder, &gpu_str);
 
-    let req = TranscoderRequest {
-        id: &id,
-        cmd: "start_transcoder",
-        input: &input,
-        output: &output,
-        quality,
-        target_bytes,
-        file_type: &file_type,
-        use_gpu,
-        preferred_encoder,
-        selected_gpu: &gpu_str,
-    };
-    let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    engine::run_interactive_command(app, cmd_json, "transcoder", id).await
+    media_engine::run_transcoder(app, id, input, output, quality, use_gpu, preferred_encoder).await
 }
 
 #[tauri::command]
@@ -211,22 +107,7 @@ pub async fn start_upscale(
         return Err("file_type must be one of: video, photo".to_string());
     }
 
-    let gpu_str = selected_gpu.unwrap_or_default();
-    let (use_gpu, preferred_encoder) = sidecar_encoder_selection(use_gpu, preferred_encoder, &gpu_str);
-
-    let req = UpscaleRequest {
-        id: &id,
-        cmd: "start_upscale",
-        input: &input,
-        output: &output,
-        target: &target,
-        file_type: &file_type,
-        use_gpu,
-        preferred_encoder,
-        selected_gpu: &gpu_str,
-    };
-    let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    engine::run_interactive_command(app, cmd_json, "upscale", id).await
+    media_engine::run_upscale(app, id, input, output, target).await
 }
 
 #[tauri::command]
@@ -252,26 +133,17 @@ pub async fn start_enhance(
     if !matches!(model.as_str(), "realesrgan-x4plus" | "realesrgan-x2plus" | "realesr-general-x4v3") {
         return Err("model must be one of: realesrgan-x4plus, realesrgan-x2plus, realesr-general-x4v3".to_string());
     }
-
-    // Validate selected_gpu to prevent command injection via GPU name
     if let Some(ref gpu) = selected_gpu {
         validation::validate_gpu_name(gpu)?;
     }
 
-    let gpu_str = selected_gpu.as_deref().unwrap_or("");
-    let req = EnhanceRequest {
-        id: &id,
-        cmd: "start_enhance",
-        input: &input,
-        output: &output,
-        file_type: &file_type,
-        model: &model,
-        tile_size,
-        use_gpu,
-        selected_gpu: if gpu_str.is_empty() { None } else { Some(gpu_str) },
-    };
-    let cmd_json = serde_json::to_value(req).map_err(|e| e.to_string())?;
-    engine::run_interactive_command(app, cmd_json, "enhance", id).await
+    // Emit finished with error because ONNX enhance has been dropped
+    let finished_event = "enhance-finished";
+    let message = "AI Enhancement (ONNX/Real-ESRGAN) has been dropped in the pure-Rust version".to_string();
+    let _ = app.emit(finished_event, serde_json::json!({
+        "id": &id, "ok": false, "message": &message, "file_path": ""
+    }));
+    Err(message)
 }
 
 #[cfg(test)]

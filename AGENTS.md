@@ -8,17 +8,15 @@ before substantial work.
 **Purpose**: A desktop application for downloading, converting, compressing,
 upscaling, and AI-enhancing media files.
 
-**Architecture**: A Tauri v2 desktop app with four cooperating layers.
+**Architecture**: A Tauri v2 desktop app with three cooperating layers.
 
 | Layer | Tech | Role |
 | --- | --- | --- |
 | UI | React 18 + TypeScript + Tailwind + framer-motion | User interface, queue state, settings |
 | Shell | Rust (Tauri commands) | Process orchestration, settings, caches, validation, IPC surface |
-| Media engine (Python) | Python 3.11+ `PyEngine` | yt-dlp/TikTok download, FFmpeg workers, ONNX enhancement |
+| Media engine (Rust) | Native Rust engine via FFmpeg sidecars | yt-dlp/TikTok download, FFmpeg conversion, ONNX enhancement |
 
-The UI talks to Rust through Tauri commands (`rust/src-tauri/src/commands/`).
-Rust spawns the Python engine (`PyEngine/__main__.py`, JSON-lines IPC), which
-shells out to FFmpeg/FFprobe sidecars.
+The UI talks to Rust through Tauri commands (`rust/src-tauri/src/commands/`). Rust spawns FFmpeg sidecars for media processing.
 
 **Package manager**: npm only, in `rust/` (there is no root `package.json`).
 
@@ -43,7 +41,6 @@ Converter/
 ├── AGENTS.md                  This file — project + agent instructions
 ├── opencode.json              OpenCode project config (allow-all permissions, default agent)
 ├── .opencode/                 Project agents and commands (see below)
-├── run_tests.py               Python test runner (system Python)
 ├── rust/
 │   ├── src/                   React components (components/) and TS logic (lib/)
 │   ├── src/lib/               Pure TS helpers + hooks-adjacent logic (unit tested)
@@ -54,15 +51,7 @@ Converter/
 │   ├── src-tauri/tests/       Rust integration tests
 │   ├── src-tauri/tauri.conf.json / tauri.linux.conf.json  Build config
 │   └── src-tauri/capabilities/ Tauri capability/permission grants
-├── PyEngine/
-│   ├── __main__.py            JSON-lines engine entry point
-│   ├── core/                  Tool lookup, GPU detection, config, security, models
-│   ├── handlers/              Command dispatch (convert, download, reduce, ...)
-│   ├── workers/               FFmpeg, downloader, enhancer, upscaler, reducer
-│   ├── formats/               Format tables and detection
-│   └── tests/                 Python unit/integration tests
-├── scripts/                   Runtime setup/verification (Python) + build scripts
-└── .github/workflows/         ci.yml (Windows), linux.yml, release.yml
+├── .github/workflows/         ci.yml (Windows), linux.yml, release.yml
 ```
 
 Generated/ignored: `node_modules/`, `rust/src-tauri/target/`,
@@ -80,8 +69,6 @@ invent alternatives.
 
 ```bash
 cd rust && npm ci --include=optional      # JS deps
-cd rust && npm run setup:linux            # Linux: private Python runtime
-python scripts/bundle_runtime.py          # Windows: bundled runtime
 ```
 
 ### Develop
@@ -114,18 +101,8 @@ cd rust && npm run release:check          # version/manifest consistency (releas
 # Frontend (Vitest, jsdom)
 cd rust && npm test
 
-# Python (system Python, fast)
-python3 run_tests.py
-
-# Python (bundled Linux runtime, matches CI)
-rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
-
 # Rust
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
-
-# Runtime verification
-python3 scripts/verify_linux_runtime.py          # Linux
-python scripts/verify_bundled_runtime.py         # Windows
 ```
 
 On Node.js 26+, jsdom tests may fail with an unavailable `localStorage`:
@@ -141,9 +118,16 @@ command. Integration coverage lives in `PyEngine/tests/test_integration.py`,
 
 ```bash
 npm ci --include=optional                 # in rust/
-npm run setup:linux                       # in rust/
-python3 scripts/verify_linux_runtime.py
-rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
+npm run release:check -- --linux-only     # in rust/
+npm test                                  # in rust/
+npm run build                             # in rust/
+cargo test --locked --manifest-path rust/src-tauri/Cargo.toml
+```
+
+`.github/workflows/ci.yml`, in order:
+
+```bash
+npm ci --include=optional                 # in rust/
 npm test                                  # in rust/
 npm run build                             # in rust/
 cargo test --locked --manifest-path rust/src-tauri/Cargo.toml

@@ -32,9 +32,6 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: rust/package-lock.json
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
       - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
@@ -47,10 +44,6 @@ jobs:
             librsvg2-dev patchelf ffmpeg libfuse2t64 libcrypt1
       - run: npm ci --include=optional
         working-directory: rust
-      - run: npm run setup:linux
-        working-directory: rust
-      - run: python3 scripts/verify_linux_runtime.py
-      - run: rust/src-tauri/bin/linux/python/bin/python3 -B -m unittest discover -s PyEngine/tests -v
       - run: npm run release:check -- --linux-only
         working-directory: rust
       - run: npm test
@@ -92,9 +85,6 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: rust/package-lock.json
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
       - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
@@ -107,9 +97,6 @@ jobs:
             librsvg2-dev patchelf ffmpeg libfuse2t64 libcrypt1
       - run: npm ci --include=optional
         working-directory: rust
-      - run: npm run setup:linux
-        working-directory: rust
-      - run: python3 scripts/verify_linux_runtime.py
       - name: Build signed Linux release
         working-directory: rust
         env:

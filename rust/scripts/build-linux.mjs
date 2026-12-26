@@ -8,20 +8,13 @@ import { verifyUpdaterSignature } from './updater-signature.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 if (process.platform !== 'linux') throw new Error('AppImage packaging requires Linux.');
-execFileSync('npm', ['run', 'setup:linux'], { cwd: root, stdio: 'inherit' });
 const triple = `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-unknown-linux-gnu`;
-const runtime = path.join(root, 'src-tauri/bin/linux/python');
-function libraries(directory) {
-  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-    const filename = path.join(directory, entry.name);
-    return entry.isDirectory() ? libraries(filename) : /\.so(?:\.|$)/.test(entry.name) ? [filename] : [];
-  });
-}
-const binaries = [path.join(runtime, 'bin/python3'), ...libraries(runtime),
-  ...['ffmpeg', 'ffprobe'].map(name => path.join(root, `src-tauri/bin/converter-${name}-${triple}`))];
+const binaries = [
+  ...['ffmpeg', 'ffprobe'].map(name => path.join(root, `src-tauri/bin/converter-${name}-${triple}`))
+];
 const files = {};
-// Bundle dependencies of all media binaries and Python extensions. glibc and
-// GPU drivers remain host-provided, as required by AppImage's compatibility model.
+// Bundle dependencies of all media binaries. glibc and GPU drivers remain host-provided,
+// as required by AppImage's compatibility model.
 const hostLibraries = /^(?:ld-linux|libc\.|libm\.|libpthread\.|libdl\.|librt\.|libresolv\.|libnss_|libcuda\.|libnvidia|libGLX_nvidia)/;
 for (const binary of binaries) {
   const output = execFileSync('ldd', [binary], { encoding: 'utf8' });
@@ -29,7 +22,7 @@ for (const binary of binaries) {
   for (const match of output.matchAll(/=>\s+(\/[^\s]+)\s+\(/g)) {
     const source = match[1];
     const name = path.basename(source);
-    if (hostLibraries.test(name) || isHostDisplayLibrary(name) || realpathSync(source).startsWith(realpathSync(runtime) + path.sep)) continue;
+    if (hostLibraries.test(name) || isHostDisplayLibrary(name)) continue;
     const target = `usr/lib/${name}`;
     if (files[target] && realpathSync(files[target]) !== realpathSync(source)) throw new Error(`Conflicting shared library: ${name}`);
     files[target] = source;

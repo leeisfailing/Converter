@@ -59,10 +59,10 @@ test('portable ZIP rejects missing, empty and non-ZIP archives', () => {
 });
 
 test('portable ZIP missing input removes stale archive and retains previous directory', () => withFixture(root => {
-  mkdirSync(path.join(root, 'dist/portable'));
+  mkdirSync(path.join(root, 'dist/portable'), { recursive: true });
   writeFileSync(path.join(root, 'dist/portable/previous.txt'), 'previous');
-  rmSync(path.join(root, 'src-tauri/engine/main.py'));
-  assert.throws(() => buildPortable(root), /Missing bundle resource/);
+  rmSync(path.join(root, 'src-tauri/target/release/converter.exe'));
+  assert.throws(() => buildPortable(root), /Missing release converter\.exe/);
   assert.equal(existsSync(path.join(root, 'dist/Converter-portable.zip')), false);
   assert.equal(readFileSync(path.join(root, 'dist/portable/previous.txt'), 'utf8'), 'previous');
 }));

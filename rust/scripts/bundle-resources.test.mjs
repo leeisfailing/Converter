@@ -32,19 +32,27 @@ afterEach(() => {
 describe('portable bundle resources', () => {
   it('handles empty resources configuration for native Rust engine', () => {
     const { root, config } = fixture();
+    config.bundle.externalBin = ['bin/ffmpeg', 'bin/ffprobe'];
     const destination = path.join(root, 'output');
     copyResources(resourcePlan(root, config), destination);
-    // Native engine has no bundled resources, only external binaries
+    // Native engine copies only the external binaries (no Python resources)
     assert.equal(existsSync(destination), true);
+    assert.equal(existsSync(path.join(destination, 'ffmpeg.exe')), true);
   });
   it('handles empty resources pattern', () => {
     const { root, config } = fixture();
-    config.bundle.resources['empty/*.py'] = 'empty/';
+    config.bundle.resources['empty/*.wasm'] = 'empty/';
     assert.throws(() => resourcePlan(root, config), /matched no files/);
   });
   it('validates external binaries when missing', () => {
-    const { root, config } = fixture();
-    config.bundle.externalBin.push('bin/ffmpeg');
-    assert.throws(() => resourcePlan(root, config), /Missing Windows sidecar/);
+    // Create fixture without ffmpeg binary to test the missing case
+    const root = mkdtempSync(path.join(os.tmpdir(), 'converter-bundle-'));
+    temporary.push(root);
+    const config = { bundle: { resources: {}, externalBin: ['bin/ffmpeg'] } };
+    try {
+      assert.throws(() => resourcePlan(root, config), /Missing Windows sidecar/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
